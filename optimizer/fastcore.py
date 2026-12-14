@@ -304,6 +304,8 @@ def solve(inst: Instance, seeds=(), time_limit=600.0, nowrong=False, ref=None, m
                an empty schedule and incumbent_from "lower". With the schedule at hand prefer
                seeds=[(name, schedule)] (a subset's optimum has candidate caps, so it is accepted as a seed).
     dominance  False switches cap dominance off (for tests)."""
+    if getattr(inst, "additive", False):
+        raise NotImplementedError("additive time model (el0, start_cost, overrun) is implemented in core.py only")
     t0 = time.time()
     pre = _pre(inst)
     n, M = inst.n, inst.M
@@ -462,6 +464,13 @@ class Prepared:
         sub.B, sub.Bt, sub.min_cap = P.B, P.Bt, P.min_cap
         sub.extra_caps = {t: c for t, c in P.extra_caps.items() if t in want}
         sub.k, sub.n, sub.M = len(idx), P.n, P.M
+        # additive time model (core.Instance.__post_init__): per model run start, per-tool start cost and overrun
+        sub.el0, sub.el0t = P.el0, list(P.el0t)
+        sub.start_cost = [{t: d[t] for t in sub.tools if t in d} for d in P.start_cost] if P.start_cost else P.start_cost
+        sub.overrun = [{t: d[t] for t in sub.tools if t in d} for d in P.overrun] if P.overrun else P.overrun
+        sub.stt = [x[idx] for x in P.stt]
+        sub.ovt = [x[idx] for x in P.ovt]
+        sub.additive = any(sub.el0t) or any(x.any() for x in sub.stt) or any(x.any() for x in sub.ovt)
         use = [i for i in P.usable if i in pos]
         sub.usable = [pos[i] for i in use]
         sub.optl = {pos[i]: P.optl[i] for i in use}

@@ -10,7 +10,7 @@ from build import L, NONE, VNAME
 
 
 def score(D, sched, model, mask=None):
-    return {p: L.evaluate(d, sched[p], *D.times(p, model), mask=None if mask is None else mask[p])
+    return {p: L.evaluate(d, sched[p], *D.times(p, model), mask=None if mask is None else mask[p], additive=model.add)
             for p, d in D.P.items() if p in sched}
 
 
@@ -22,7 +22,7 @@ def wrong(D, sched, model=Bd.Model(1.0)):
     out = []
     for p, d in D.P.items():
         A, E = D.times(p, model)
-        _, det = L.evaluate(d, sched[p], A, E, detail=True)
+        _, det = L.evaluate(d, sched[p], A, E, detail=True, additive=model.add)
         out += [f"{p}:{d.tasks[j]} {VNAME[int(A[w, j])]} by {d.tools[w]} ({d.score[w, j]:+.0f})"
                 for j, w in enumerate(det["who"]) if w >= 0 and not d.ok[w, j]]
     return out

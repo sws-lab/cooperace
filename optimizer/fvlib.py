@@ -9,7 +9,7 @@ pre-run row: points only if the validators confirmed that tool's own witness, th
 wrong. With the lint gate, a verdict whose witness is required (conf/witnesses.json) and that WitnessLint
 rejected (validated-concurrency.parquet) is not accepted.
 
-Time of a row = 1 s + slack x pre-run CPU time. A row without data (with --allow-partial) and, in the
+Time of a row = 1 s + slack x pre-run CPU time (option: the additive model `Additive`). A row without data (with --allow-partial) and, in the
 pessimistic memory model, an out-of-memory row run to the cap without an answer.
 """
 from __future__ import annotations
@@ -113,10 +113,51 @@ def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) 
 
 
 # ------------------------------------------------------------------ model
-def times(d, slack, pess=False, gate: set | None = None, nosan_tool: str | None = None):
+class Additive:
+    """Optional additive time model (measured on the final run of 21 Nov 2026), in place of 1 s + slack x cpu.
+    A component's time is its own pre-run CPU (factor 1, no per-component second). The run pays c0 at its start
+    (CoOpeRace's own CPU), a component stopped at its cap costs cap + overrun[tool], and the ULTIMATE version probe
+    costs `probe` at the start (probe_at="start", the shipped 3600ddb; then c0 should already contain it) or when
+    `probe_tool` starts (probe_at="gemcutter", a version that builds GemCutter's command lazily). Caps are compared
+    with the component's own CPU; c0, overruns and the probe count only against the budget B."""
+
+    def __init__(self, c0=10.0, overrun=None, probe=0.0, probe_at="start", probe_tool="ugemcutter",
+                 overrun_default=0.6, label=None):
+        assert probe_at in ("start", "gemcutter")
+        self.c0, self.overrun, self.probe, self.probe_at = float(c0), dict(overrun or {}), float(probe), probe_at
+        self.probe_tool, self.overrun_default, self._label = probe_tool, float(overrun_default), label
+
+    def start(self):
+        """Run time before the first component."""
+        return self.c0 + (self.probe if self.probe_at == "start" else 0.0)
+
+    def ov(self, tool):
+        return self.overrun.get(tool, self.overrun_default)
+
+    def at_start_of(self, tool):
+        """Cost paid when `tool` starts (the lazy probe)."""
+        return self.probe if (self.probe_at == "gemcutter" and tool == self.probe_tool) else 0.0
+
+    def label(self):
+        return self._label or f"add c0={self.c0:g} probe={self.probe:g}@{self.probe_at}"
+
+    def __repr__(self):
+        return f"Additive({self.label()})"
+
+
+# medians of cpu - cap at a cap stop in the final run (time-model/decomp/out/overrun.tsv)
+OVERRUN_FINAL = {"goblint": 0.63, "iekke": 0.58, "deagle": 0.60, "dartagnan": 0.31, "ugemcutter": 0.89,
+                 "saf": 0.77, "theta": 1.14}
+
+
+def times(d, slack, pess=False, gate: set | None = None, nosan_tool: str | None = None, additive=None):
     """(answers, end times) under the slack model; pess: OOM rows run to the cap without an answer;
-    gate: required (prop, verdict) set, lint-rejected verdicts there are not accepted; nosan_tool: its answers removed."""
-    e = np.where(np.isfinite(d.end) & (d.end > 0), OVERHEAD + slack * d.end, d.end)
+    gate: required (prop, verdict) set, lint-rejected verdicts there are not accepted; nosan_tool: its answers removed.
+    additive (Additive): times are the own CPU, slack and OVERHEAD unused; pass the same object to evaluate."""
+    if additive is not None:
+        e = d.end.astype(float).copy()
+    else:
+        e = np.where(np.isfinite(d.end) & (d.end > 0), OVERHEAD + slack * d.end, d.end)
     a = d.ans.copy()
     if pess:
         e = np.where(d.oom, np.inf, e); a = np.where(d.oom, NONE, a)
@@ -131,17 +172,25 @@ def times(d, slack, pess=False, gate: set | None = None, nosan_tool: str | None 
     return a, e
 
 
-def evaluate(d, sched, A, E, mask=None, detail=False):
-    """sched: [(tool, cap, frozenset(verdicts))] in run order."""
+def evaluate(d, sched, A, E, mask=None, detail=False, additive=None):
+    """sched: [(tool, cap, frozenset(verdicts))] in run order. additive (Additive): the run starts at additive.start(),
+    a started tool first pays additive.at_start_of(tool), a tool stopped at its cap costs cap + additive.ov(tool)."""
     n = d.n
     el = np.zeros(n); dec = np.zeros(n, bool); who = np.full(n, -1); pts = np.zeros(n)
+    if additive is not None:
+        el = el + additive.start()
     for t, cap, acc in sched:
         i = d.ti(t)
         act = ~dec & (el < B)
         e = E[i]
+        if additive is not None:
+            el = el + np.where(act, additive.at_start_of(t), 0.0)
         ok = act & np.isin(A[i], list(acc)) & (e <= cap) & (el + e <= B)
         pts[ok] = d.score[i][ok]; who[ok] = i; dec |= ok
-        el = el + np.where(act & ~ok, np.minimum(e, cap), 0.0)
+        took = np.minimum(e, cap)
+        if additive is not None:
+            took = np.where(e > cap, cap + additive.ov(t), e)
+        el = el + np.where(act & ~ok, took, 0.0)
     m = np.ones(n, bool) if mask is None else mask
     if detail:
         return float(pts[m].sum()), dict(pts=pts, who=who, el=np.minimum(el, B))

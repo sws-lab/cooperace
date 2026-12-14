@@ -93,9 +93,11 @@ class Model:
     slack: float = 1.3
     pess: bool = False
     nosan: str | None = None
+    add: object = None          # fvlib.Additive: the additive model in place of 1 s + slack x cpu (slack unused)
 
     def label(self):
-        return f"{self.slack:g}" + (" pess" if self.pess else "") + (f" no {self.nosan}" if self.nosan else "")
+        base = self.add.label() if self.add is not None else f"{self.slack:g}"
+        return base + (" pess" if self.pess else "") + (f" no {self.nosan}" if self.nosan else "")
 
 
 def parse_models(spec: str):
@@ -128,7 +130,7 @@ class Data:
         self.P = L.matrices(table, self.tools, freeze, svb, self.guards, self.names)
 
     def times(self, p, model: Model):
-        return L.times(self.P[p], model.slack, model.pess, self.gate, model.nosan)
+        return L.times(self.P[p], model.slack, model.pess, self.gate, model.nosan, additive=model.add)
 
     def options(self, p, trust):
         d = self.P[p]
@@ -138,9 +140,14 @@ class Data:
         d = self.P[p]
         cols = slice(None) if mask is None else np.asarray(mask, bool)
         AE = [self.times(p, m) for m in models]
+        kw = {}
+        if any(m.add is not None for m in models):   # additive model: run start, per-tool start cost and overrun
+            kw = dict(el0=[m.add.start() if m.add else 0.0 for m in models],
+                      start_cost=[{t: m.add.at_start_of(t) for t in d.tools} if m.add else {} for m in models],
+                      overrun=[{t: m.add.ov(t) for t in d.tools} if m.add else {} for m in models])
         return core.Instance(list(d.tools), [a[:, cols] for a, _ in AE], [e[:, cols] for _, e in AE],
                              d.score[:, cols], d.ok[:, cols], self.options(p, trust), min_cap=min_cap,
-                             extra_caps=extra_caps or {})
+                             extra_caps=extra_caps or {}, **kw)
 
     def folds(self, provenance=PROV):
         """The 5 provenance folds of the earlier derivation script's --folds: {prop: group per task}, [set of groups] x 5."""

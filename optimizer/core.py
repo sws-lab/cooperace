@@ -60,11 +60,22 @@ class Instance:
     B: float = B
     min_cap: float = 15.0
     extra_caps: dict = field(default_factory=dict)   # tool -> caps to add (e.g. the seed's)
+    # Additive time model (fvlib.Additive), per model; defaults leave the model above unchanged. el0: elapsed time
+    # at the run's start (s); start_cost: tool -> time paid when the tool starts on a live task; overrun: tool -> time
+    # added to the cap when the tool is stopped there (it then takes cap + overrun). Caps compare with E only.
+    el0: list = None
+    start_cost: list = None
+    overrun: list = None
 
     def __post_init__(self):
         self.k, self.n, self.M = len(self.tools), self.S.shape[1], len(self.A)
         self.Et = [ticks(e) for e in self.E]          # times in ticks: all comparisons and sums use these
         self.Bt = tick(self.B)
+        z = [0.0] * self.M
+        self.el0t = [tick(x) for x in (self.el0 or z)]
+        self.stt = [ticks([(d or {}).get(t, 0.0) for t in self.tools]) for d in (self.start_cost or [None] * self.M)]
+        self.ovt = [ticks([(d or {}).get(t, 0.0) for t in self.tools]) for d in (self.overrun or [None] * self.M)]
+        self.additive = any(self.el0t) or any(x.any() for x in self.stt) or any(x.any() for x in self.ovt)
         self.usable = [i for i, t in enumerate(self.tools) if self.opts.get(t)]
         self.optl = {i: list(self.opts[self.tools[i]]) for i in self.usable}
         self.acc = {(m, i, o): np.isin(self.A[m][i], list(acc)) for m in range(self.M) for i in self.usable
@@ -91,15 +102,16 @@ class Instance:
 def evaluate(inst: Instance, sched, m=0, detail=False):
     """sched: [(tool, cap, frozenset(accepted))]. Same arithmetic as fvlib.evaluate."""
     n = inst.n; Bb = inst.Bt
-    el = np.zeros(n); dec = np.zeros(n, bool); who = np.full(n, -1); pts = np.zeros(n)
+    el = np.full(n, inst.el0t[m]); dec = np.zeros(n, bool); who = np.full(n, -1); pts = np.zeros(n)
     for t, cap, acc in sched:
         i = inst.tools.index(t)
         cap = tick(cap)
         act = ~dec & (el < Bb)
         e = inst.Et[m][i]
+        el = el + np.where(act, inst.stt[m][i], 0.0)
         ok = act & np.isin(inst.A[m][i], list(acc)) & (e <= cap) & (el + e <= Bb)
         pts[ok] = inst.S[i][ok]; who[ok] = i; dec |= ok
-        el = el + np.where(act & ~ok, np.minimum(e, cap), 0.0)
+        el = el + np.where(act & ~ok, np.where(e > cap, cap + inst.ovt[m][i], e), 0.0)
     if detail:
         return float(pts.sum()), dict(pts=pts, who=who, el=np.minimum(el, Bb) / TICKS)
     return float(pts.sum())
@@ -217,7 +229,7 @@ def _children(inst, node, i, o, nowrong):
         al = np.where(node.alive[m])[0]
         if not len(al):
             continue
-        e = inst.Et[m][i][al]; el = node.el[m][al]; s = inst.S[i][al]
+        e = inst.Et[m][i][al]; el = node.el[m][al] + inst.stt[m][i]; s = inst.S[i][al]
         ans = inst.acc[(m, i, o)][al] & (el + e <= Bt)
         ie = np.searchsorted(CvT, e, "left")                # first cap index with c >= e (K: never)
         sw = ie < K
@@ -229,7 +241,7 @@ def _children(inst, node, i, o, nowrong):
         ev = np.zeros(K + 1)
         if rest:
             Pm = np.stack([inst.P[m][b][al] for b in rest]); Em = np.stack([inst.Et[m][b][al] for b in rest])
-            th = Bt - el[None, :] - Em                       # remaining tool b still fits iff c <= th
+            th = Bt - el[None, :] - Em - inst.ovt[m][i]      # remaining tool b still fits iff c + overrun <= th
             order = np.argsort(th, axis=0)
             th = np.take_along_axis(th, order, 0); Ps = np.take_along_axis(Pm, order, 0)
             sm = np.maximum.accumulate(Ps[::-1], axis=0)[::-1]           # suffix max: h(c) for th_j >= c
@@ -260,13 +272,14 @@ def _children_dense(inst, node, i, o, nowrong):
     rest = [b for b in inst.usable if b not in node.used and b != i]
     gains = np.zeros((inst.M, K)); ubs = np.zeros((inst.M, K)); feas = np.ones(K, bool)
     for m in range(inst.M):
-        e = inst.Et[m][i]; el = node.el[m]; al = node.alive[m]
+        e = inst.Et[m][i]; al = node.alive[m]; el = node.el[m] + np.where(al, inst.stt[m][i], 0.0)
         ans = al & inst.acc[(m, i, o)] & (el + e <= inst.Bt)
         dec = ans[None, :] & (e[None, :] <= CvT[:, None])
         gains[m] = (dec * inst.S[i][None, :]).sum(1)
         if nowrong:
             feas &= ~(dec & ~inst.OK[i][None, :]).any(1)
-        el2 = el[None, :] + np.where(al[None, :] & ~dec, np.minimum(e[None, :], CvT[:, None]), 0.0)
+        took = np.where(e[None, :] > CvT[:, None], CvT[:, None] + inst.ovt[m][i], e[None, :])
+        el2 = el[None, :] + np.where(al[None, :] & ~dec, took, 0.0)
         al2 = al[None, :] & ~dec & (el2 < inst.Bt)
         ubs[m] = _ub(inst, m, rest, el2, al2)
     return Cv, gains, ubs, feas
@@ -277,9 +290,9 @@ def _child_state(inst, node, i, o, c):
     els, als, g = [], [], []
     ct = tick(c)
     for m in range(inst.M):
-        e = inst.Et[m][i]; el = node.el[m]; al = node.alive[m]
+        e = inst.Et[m][i]; al = node.alive[m]; el = node.el[m] + np.where(al, inst.stt[m][i], 0.0)
         dec = al & inst.acc[(m, i, o)] & (e <= ct) & (el + e <= inst.Bt)
-        el2 = el + np.where(al & ~dec, np.minimum(e, ct), 0.0)
+        el2 = el + np.where(al & ~dec, np.where(e > ct, ct + inst.ovt[m][i], e), 0.0)
         els.append(el2); als.append(al & ~dec & (el2 < inst.Bt)); g.append(node.g[m] + float(inst.S[i][dec].sum()))
     return _Node(node.prefix + ((i, o, float(c)),), node.used | {i}, els, als, np.array(g))
 
@@ -294,7 +307,7 @@ def solve(inst: Instance, seeds=(), time_limit=600.0, nowrong=False, ref=None, m
     caps are in the candidate sets, used as incumbents. Returns Result; bound is exact when exhaustive."""
     t0 = time.time()
     n = inst.n
-    root = _Node((), frozenset(), [np.zeros(n) for _ in range(inst.M)], [np.ones(n, bool) for _ in range(inst.M)],
+    root = _Node((), frozenset(), [np.full(n, inst.el0t[m]) for m in range(inst.M)], [np.ones(n, bool) for _ in range(inst.M)],
                  np.zeros(inst.M))
     best_v, best_p, src = 0.0, (), "empty"
     if max_changes is not None and len(ref) > max_changes:

@@ -157,3 +157,53 @@ def test_event_sweep_bound_equals_dense_matrices(seed):
         for o in range(len(inst.optl[i])):
             a = core._children(inst, node, i, o, True); b = core._children_dense(inst, node, i, o, True)
             assert np.allclose(a[1], b[1]) and np.allclose(a[2], b[2]) and (a[3] == b[3]).all()
+
+
+def _additive(inst, rng):
+    """inst with random additive terms (run start, per-tool start cost, overrun at the cap), per model."""
+    import dataclasses
+    el0 = [float(rng.integers(0, 10)) for _ in range(inst.M)]
+    st = [{t: float(rng.choice([0, 0, 3])) for t in inst.tools} for _ in range(inst.M)]
+    ov = [{t: float(rng.choice([0, 1, 4])) for t in inst.tools} for _ in range(inst.M)]
+    return dataclasses.replace(inst, el0=el0, start_cost=st, overrun=ov)
+
+
+def _ref_eval(inst, s, m):
+    """Per-task reference of the additive model, seconds."""
+    tot = 0.0
+    for j in range(inst.n):
+        el = inst.el0[m]
+        for t, cap, acc in s:
+            if el >= inst.B:
+                break
+            i = inst.tools.index(t); e = inst.E[m][i][j]
+            el += inst.start_cost[m][t]
+            if inst.A[m][i][j] in acc and e <= cap and el + e <= inst.B:
+                tot += inst.S[i][j]
+                break
+            el += cap + inst.overrun[m][t] if e > cap else e
+    return tot
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_additive_terms(seed):
+    """Additive model: evaluate equals a per-task reference, the sweep equals the dense children, and the
+    branch and bound equals brute force."""
+    rng = np.random.default_rng(100 + seed)
+    inst = _additive(random_instance(rng, 3, 10, M=2, B=40.0), rng)
+    assert inst.additive
+    for _ in range(20):
+        perm = rng.permutation(inst.usable)[:3]
+        s = [(inst.tools[i], float(rng.choice(inst.caps[i])), inst.optl[i][0]) for i in perm]
+        for m in range(inst.M):
+            assert np.isclose(core.evaluate(inst, s, m), _ref_eval(inst, s, m))
+    node = core._Node((), frozenset(), [np.full(inst.n, inst.el0t[m]) for m in range(inst.M)],
+                      [np.ones(inst.n, bool)] * inst.M, np.zeros(inst.M))
+    i0 = inst.usable[0]
+    node = core._child_state(inst, node, i0, 0, float(inst.caps[i0][len(inst.caps[i0]) // 2]))
+    for i in inst.usable:
+        if i not in node.used:
+            a = core._children(inst, node, i, 0, True); b = core._children_dense(inst, node, i, 0, True)
+            assert np.allclose(a[1], b[1]) and np.allclose(a[2], b[2]) and (a[3] == b[3]).all()
+    r = core.solve(inst)
+    assert r.exhaustive and np.isclose(r.value, brute(inst)[0])
