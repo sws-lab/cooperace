@@ -87,7 +87,10 @@ def main(argv=None):
     ap.add_argument("--time-limit", type=float, default=600.0, help="seconds per property and fit")
     ap.add_argument("--min-cap", type=float, default=15.0); ap.add_argument("--tie-caps", default="low", choices=["low", "high"])
     ap.add_argument("--props", default=""); ap.add_argument("--name", action="append", default=[])
-    ap.add_argument("--cooperace", default=str(Bd.COOPERACE)); Bd.add_freeze_args(ap)
+    ap.add_argument("--cooperace", default=str(Bd.COOPERACE),
+                    help="commit of this repository (e.g. 3600ddb, the submitted version) or a directory "
+                         "with src/cooperace/components.py and conf/witnesses.json (default: this checkout)")
+    Bd.add_freeze_args(ap)
     ap.add_argument("--svb", default=str(Bd.SVB)); ap.add_argument("--provenance", default=str(Bd.PROV))
     ap.add_argument("--allow-partial", action="store_true")
     ap.add_argument("--engine", default="core", choices=["core", "fast"],

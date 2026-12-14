@@ -84,9 +84,10 @@ class World:
     def __init__(self, cfg):
         self.cfg = cfg
         tools = cfg["tools"]
-        known = L.registry_names(cfg["cooperace"], {"theta": "Theta"})
+        cdir = Bd.cooperace_dir(cfg["cooperace"])
+        known = L.registry_names(cdir, {"theta": "Theta"})
         extra = {t: t for t in tools if t not in known}          # guards use the registry's display names
-        self.D = Bd.Data(cfg["table"], tools, cfg["decisions"], cfg["guards"], False, cfg["cooperace"], extra,
+        self.D = Bd.Data(cfg["table"], tools, cfg["decisions"], cfg["guards"], False, cdir, extra,
                          cfg["freeze"], Bd.SVB, allow_partial=cfg["allow_partial"])
         self.models = Bd.parse_models(cfg["robust"])
         self.AE = {p: [self.D.times(p, m) for m in self.models] for p in self.D.P}

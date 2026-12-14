@@ -36,9 +36,11 @@ FREEZE = FREEZE_REDUCED   # default, as the ledger's: the cells of tasks of open
 EXCLUSION_KEY = b"minisv_ledger_exclusion"   # Parquet metadata of ledger exports since 18 November
 SVB = private_path("COOPERACE_SVB", "sv-benchmarks")
 PROV = private_path("COOPERACE_PROVENANCE", "directories.tsv")
-COOPERACE = Path(os.environ.get("COOPERACE_SRC") or ROOT)   # the tool's src/ and conf/ the model reads
 DECISIONS = DERIVE / "decisions-2026-11-16.json"
 TOOLS = ["goblint", "sv-sanitizers", "ikos-conc", "ugemcutter", "dartagnan", "deagle", "theta"]
+
+from impl import (COOPERACE, IMPL_CACHE, IMPL_REPO, IMPL_REV, cooperace_dir, impl_ident, impl_tree,  # noqa: E402,F401
+                  sha256_file)
 
 
 def default_freeze(count_also_excluded_tasks=False):
@@ -115,14 +117,15 @@ class Data:
     def __init__(self, table, tools=TOOLS, decisions=DECISIONS, guards=True, lint_gate=False, cooperace=COOPERACE,
                  names_extra=None, freeze=FREEZE, svb=SVB, allow_partial=False):
         self.tools = list(tools)
-        self.names = L.registry_names(cooperace, {"theta": "Theta", **(names_extra or {})})
+        self.cooperace = cooperace_dir(cooperace)
+        self.names = L.registry_names(self.cooperace, {"theta": "Theta", **(names_extra or {})})
         missing = [t for t in self.tools if t not in self.names]
         if missing:
             raise SystemExit(f"no display name for {missing}; give --name id=Display")
         dec = json.loads(Path(decisions).read_text())
         self.guards = dec["guards"] if guards else None
         self.exclude = {(p, t, L.V[v]) for p, t, v in dec.get("exclude", [])}
-        self.gate = L.witness_required(cooperace) if lint_gate else None
+        self.gate = L.witness_required(self.cooperace) if lint_gate else None
         U = L.freeze_universe(freeze)
         check_pairing(table, U, freeze)
         self.NT = {p: len(U[p]) for p in L.PROPS}

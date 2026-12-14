@@ -7,6 +7,7 @@ and bound.
 - `core.py`, `fastcore.py`: the model's evaluator and the two search engines.
 - `fvlib.py`: the first-verdict model (data layer, time model, conf output); `data.py`: the table loader.
 - `build.py`: the inputs (tables, decisions, time models) as `core.Instance` objects; `fvout.py`: output.
+- `impl.py`: CoOpeRace's files the model reads, from this checkout or from a named commit.
 - `optimize.py`: fits on a table (`--folds` for held-out scores).
 - `portfolio.py`: the optimal n-tool portfolios of a pool; `pool.py` writes the pool; `portfolio_check.py` recomputes
   them independently; `portfolio_report.py` reports on given tool sets (leave-one-out, swaps, folds).
@@ -28,7 +29,8 @@ Data stays outside the repository and is named by environment variables:
 | `COOPERACE_FREEZE_REDUCED` | the reduced list (`../derivations/svcomp27/freeze-minus-open-mrs.tsv`) |
 | `COOPERACE_SVB` | an sv-benchmarks checkout (the guards read the task sources) |
 | `COOPERACE_PROVENANCE` | `directories.tsv`, provenance groups for the folds |
-| `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository) |
+| `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository); `--cooperace REV` reads them from a commit instead, such as the tag `svcomp27` |
+| `COOPERACE_IMPL_CACHE` | where the files of a commit are extracted (default: a directory in the system's temporary directory) |
 | `COOPERACE_FMTOOLS` | fm-tools `data/` (`pool.py`, `portfolio_check.py`) |
 
 An unset variable gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in the message.

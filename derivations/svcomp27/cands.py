@@ -4,8 +4,8 @@
     python -I cands.py report --table T --out DIR [--optima DIR] [--variants DIR [--built-confs DIR]]   # all candidates
 
 Model, objective and gate: those of the exact optimizer (optimizer/, imported, not copied):
-fvlib's first-verdict model, trust S, guards on, lint gate on (the witness table of build.COOPERACE,
-identical to the shipped conf's), robust objective = per property the minimum over slack 1.0, 1.3 and 1.3 with
+fvlib's first-verdict model, trust S, guards on, lint gate on (the witness table conf/witnesses.json of the
+CoOpeRace files build.COOPERACE: this checkout, or a commit with --cooperace), robust objective = per property the minimum over slack 1.0, 1.3 and 1.3 with
 pessimistic memory. Scores are normalized C.Concurrency points.
 
 Candidates:
@@ -64,7 +64,7 @@ def without_witness(D, tool):
     component whose registry entry names no witness files (CoOpeRace ignores such a verdict and goes on)."""
     import copy
     D2 = copy.copy(D); D2.P = {}
-    req = L.witness_required(Bd.COOPERACE)
+    req = L.witness_required(D.cooperace)
     for p, d in D.P.items():
         d2 = copy.copy(d); d2.ans = d.ans.copy()
         if tool in d.tools:
