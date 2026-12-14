@@ -55,8 +55,16 @@ CONFS = {"fv-theta": W / "2026-11-16/conf/build/fv-theta.json",
 TIME_LIMIT = 600.0
 
 
+EXTRA_PROV = {}  # added to the provenance record by wrappers (gridopt.py: the cap grid)
+DATA_KW = {}     # build.Data options from the command line (--allow-model-mismatch, --replace-rows, --cooperace, ...)
+
+
 def data(table, tools=ALL, dec="readmit", freeze=None):
-    return Bd.Data(table, tools, DEC[dec], True, True, Bd.COOPERACE, NAMES, str(freeze or FREEZE))
+    """freeze None: FREEZE if set, else the table's (build.resolve_freeze: the manifest's, or the reduced pre-run
+    list for a pre-run table)."""
+    f = freeze or FREEZE
+    return Bd.Data(table, tools, DEC[dec], True, True, DATA_KW.get("cooperace", Bd.COOPERACE), NAMES,
+                   str(f) if f else None, **{k: v for k, v in DATA_KW.items() if k != "cooperace"})
 
 
 def without_witness(D, tool):
@@ -212,7 +220,11 @@ VARIANTS = {"fv-final-nosaf": "fv-noesbmc",
 def optimum(table, tools, dec, out):
     D = data(table, tools, dec)
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
-    res = {"tools": tools, "decisions": dec, "time_limit": TIME_LIMIT, "freeze": str(FREEZE), "fits": []}
+    D.check_models(MODELS)
+    res = {"provenance": {**D.provenance(MODELS), **EXTRA_PROV}, "tools": tools, "decisions": dec, "time_limit": TIME_LIMIT,
+           "freeze": str(D.freeze), "fits": []}
+    print(f"[{out.name}] task list {D.freeze}, models {', '.join(m.label() for m in MODELS)}, implementation "
+          f"{D.impl['commit'] or D.impl['source']}", file=sys.stderr, flush=True)
     for k, m in enumerate(masks(D)):
         t0 = time.time()
         r = O.fit(D, MODELS, trust="S", time_limit=TIME_LIMIT, mask=m, min_cap=15.0, engine="fast",
@@ -424,13 +436,22 @@ def main(argv=None):
     ap.add_argument("--tools", default=",".join(ALL8)); ap.add_argument("--decisions", default="readmit")
     ap.add_argument("--optima"); ap.add_argument("--final", help="directory with fv-final-*.json to check")
     ap.add_argument("--write-reference", action="store_true")
-    ap.add_argument("--freeze", default=str(REDUCED), help="primary task list (default: the reduced list)")
+    ap.add_argument("--freeze", help="primary task list (default: the table's manifest; for a pre-run table "
+                    "without one the reduced list)")
+    ap.add_argument("--robust", default="1.0,1.3,1.3p", help="fitted models (build.parse_models; final: the additive "
+                    "model of the final run)")
+    ap.add_argument("--cooperace", default=str(Bd.COOPERACE), help="commit of this repository or directory")
+    ap.add_argument("--allow-excluded-cells", action="store_true")
+    Bd.add_data_args(ap)
     ap.add_argument("--table-full", help="export counting excluded tasks, for the secondary column (default --table)")
     ap.add_argument("--variants", help="write the build variants (VARIANTS) re-derived on the table into this directory")
     ap.add_argument("--built-confs", help="CoOpeRace conf/ directory whose svcomp27-<variant>.json to compare and score")
     a = ap.parse_args(argv)
-    global FREEZE
-    FREEZE = Path(a.freeze)
+    global FREEZE, MODELS
+    FREEZE = Path(a.freeze) if a.freeze else None
+    MODELS = Bd.parse_models(a.robust)
+    DATA_KW.update(cooperace=a.cooperace, allow_model_mismatch=a.allow_model_mismatch,
+                   replace=Bd.parse_replace(a.replace_rows), allow_excluded_cells=a.allow_excluded_cells)
     if a.cmd == "optimum":
         optimum(a.table, a.tools.split(","), a.decisions, a.out)
     else:

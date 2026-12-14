@@ -17,7 +17,8 @@ the pre-run results, with the optimizer in `../../optimizer`.
 ## Inputs
 
 In the repository: the two task lists and `decisions-readmit.json` here, and CoOpeRace's `src/cooperace/components.py`
-(display names) and `conf/witnesses.json` (the lint gate) of this checkout. fm-tools is not read.
+(display names) and `conf/witnesses.json` (the lint gate). The command reads these two from the tag `svcomp27`
+(`--cooperace svcomp27`), so it needs a clone of the repository with that tag, not an export. fm-tools is not read.
 
 Attached to the release of the tag `svcomp27` (<https://github.com/sws-lab/cooperace/releases/tag/svcomp27>), whose
 notes give the sha256 of every file: `svcomp27-inputs.tar.gz` (13,616,893 bytes), which unpacks to
@@ -46,10 +47,12 @@ The command needs Python 3.10 or later with numpy, pandas, pyarrow and PyYAML. P
            COOPERACE_SVB=/path/to/sv-benchmarks COOPERACE_PROVENANCE=$PWD/inputs/directories.tsv
     TABLE=$PWD/inputs/tables-1205-noesbmc
     python -I gridopt.py optimum g5 --tools goblint,ikos-conc,ugemcutter,dartagnan,deagle,theta,saf,iekke \
-        --decisions readmit --table $TABLE --out OUT/g5
+        --decisions readmit --cooperace svcomp27 --table $TABLE --out OUT/g5
     python -I score.py $TABLE OUT OUT/g5
     sha256sum OUT/svcomp27-opt-g5.json
 
 The output directory must be named `g5`: `score.py` names the conf after it. Expected:
 `aa17da3163ee21a3eca8d86c9a6dfd6f468e54f2e92a5f1e554d2bf709499d5c`, the sha256 of
 `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json`. The fit takes about 1.5 minutes and under 1 GB of memory.
+`OUT/g5/fits.json` records the run's provenance (paths, date, revisions, command line), so it is not byte-comparable
+between runs; compare the `sched` and `cert` of its fits. The conf carries no provenance.

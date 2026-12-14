@@ -32,8 +32,17 @@ Data stays outside the repository and is named by environment variables:
 | `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository); `--cooperace REV` reads them from a commit instead, such as the tag `svcomp27` |
 | `COOPERACE_IMPL_CACHE` | where the files of a commit are extracted (default: a directory in the system's temporary directory) |
 | `COOPERACE_FMTOOLS` | fm-tools `data/` (`pool.py`, `portfolio_check.py`) |
+| `COOPERACE_LEDGER_BASE` | the directory a table's relative ledger root (Parquet metadata `minisv_ledger_root`) is relative to |
 
 An unset variable gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in the message.
+
+Every command prints what the table is (`build.table_info`: phase, limits, exclusion, cells, manifest) and refuses a
+task list or time model that does not go with it: a final table with the pre-run task lists or under the pre-run
+slack models, a pre-run table under `--robust final` (the additive model of the final run), a task list with the
+table's excluded cells, and rows with status `invalid task`. `--allow-model-mismatch`, `--allow-excluded-cells` and
+`--allow-partial` override these; `--replace-rows TOOL=TABLE` takes one tool's rows from another table. Outputs record
+their `provenance`: table and manifest, task list and its SHA-256, time model, CoOpeRace files, the repository's head,
+the command line and the date.
 
 ## Tests
 

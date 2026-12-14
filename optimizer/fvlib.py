@@ -56,15 +56,30 @@ def freeze_universe(freeze) -> dict:
 
 def check_rows(allconc, tools, U, allow_partial) -> dict:
     """Missing rows per tool and property; raises unless allow_partial."""
-    df = pd.read_parquet(allconc, columns=["tool", "subcat", "task"])
-    miss = {}
+    df = pd.read_parquet(allconc, columns=["tool", "subcat", "task", "status"])
+    miss, absent, invalid = {}, [], {}
     for t in tools:
         x = df[df.tool == t]
         for p, sub in PROPS.items():
-            have = set(x[x.subcat == sub].task)
+            y = x[x.subcat == sub]
+            have = set(y.task)
             n = sum(1 for k in U[p] if k not in have)
             if 0 < n < len(U[p]):                         # no row at all: the tool does not enter that property
                 miss[(t, p)] = n
+            elif n == len(U[p]):
+                absent.append(f"{t} {p}")
+            k = int((y.task.isin(list(U[p])) & y.status.astype(str).str.contains("invalid task")).sum())
+            if k:
+                invalid[(t, p)] = k
+    if absent:
+        print(f"tools with no row in a whole property, not available there: {', '.join(absent)}", file=sys.stderr)
+    if invalid:
+        msg = "; ".join(f"{t} {p}: {n}" for (t, p), n in sorted(invalid.items()))
+        if not allow_partial:
+            raise SystemExit(f"rows with status 'invalid task' on cells of the task list (cells the organizers did "
+                             f"not score; restrict the list with --freeze): {msg}\n(--allow-partial reads them as "
+                             "unanswered)")
+        print(f"warning (--allow-partial): rows 'invalid task' on the task list: {msg}", file=sys.stderr)
     if miss:
         msg = "; ".join(f"{t} {p}: {n} of {len(U[p])} tasks without a row" for (t, p), n in sorted(miss.items()))
         if not allow_partial:
@@ -103,6 +118,8 @@ def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) 
     if vf.exists():
         w = pd.read_parquet(vf, columns=["validator", "verifier", "subcategory", "task", "status"])
         w = w[w.validator == "witnesslint"]
+        if w.duplicated(["verifier", "subcategory", "task"]).any():   # the map is keyed without the witness kind
+            raise SystemExit(f"{vf}: more than one WitnessLint row per (verifier, subcategory, task); key it by kind")
         lint = {(r.verifier, r.subcategory, r.task): r.status == "done" for r in w.itertuples()}
     for p, d in P.items():
         s = set(zip(oom[oom.subcat == PROPS[p]].tool, oom[oom.subcat == PROPS[p]].task))

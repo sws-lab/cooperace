@@ -47,6 +47,8 @@ def fit(D, models, trust="S", never_wrong=False, seed=None, near=None, max_chang
         mask=None, tie="low", props=None, min_cap=15.0, log=print, engine="core"):
     """{prop: (schedule, core.Result, Instance)} of the exact search, fitted on the tasks of mask (default all)."""
     out = {}
+    if engine != "core" and any(m.add is not None for m in models):
+        raise SystemExit(f"--engine {engine} has no additive time model (--robust final); use --engine core")
     for p in (props or list(D.P)):
         extra = {}
         for s in (seed, near):
@@ -76,7 +78,8 @@ def main(argv=None):
     ap.add_argument("--tools", default=",".join(Bd.TOOLS))
     ap.add_argument("--slack", type=float, default=1.3, help="fit slack (one model)")
     ap.add_argument("--pessimistic-memory", action="store_true", help="fit under the pessimistic memory model")
-    ap.add_argument("--robust", default="", help="fit the minimum over models, e.g. 1.0,1.3,1.3p (p: pessimistic)")
+    ap.add_argument("--robust", default="", help="fit the minimum over models, e.g. 1.0,1.3,1.3p (p: pessimistic); "
+                    "final: the additive model of the final run (build.ADD_FINAL), for final tables")
     ap.add_argument("--trust", default="S", choices=["S", "P"])
     ap.add_argument("--guards", default="on", choices=["on", "off"]); ap.add_argument("--lint-gate", default="off", choices=["on", "off"])
     ap.add_argument("--decisions", default=str(Bd.DECISIONS))
@@ -90,7 +93,7 @@ def main(argv=None):
     ap.add_argument("--cooperace", default=str(Bd.COOPERACE),
                     help="commit of this repository (e.g. 3600ddb, the submitted version) or a directory "
                          "with src/cooperace/components.py and conf/witnesses.json (default: this checkout)")
-    Bd.add_freeze_args(ap)
+    Bd.add_freeze_args(ap); Bd.add_data_args(ap)
     ap.add_argument("--svb", default=str(Bd.SVB)); ap.add_argument("--provenance", default=str(Bd.PROV))
     ap.add_argument("--allow-partial", action="store_true")
     ap.add_argument("--engine", default="core", choices=["core", "fast"],
@@ -101,8 +104,11 @@ def main(argv=None):
     a.freeze = Bd.freeze_arg(ap, a)
     t0 = time.time()
     D = Bd.Data(a.table, a.tools.split(","), a.decisions, a.guards == "on", a.lint_gate == "on", a.cooperace,
-                dict(x.split("=", 1) for x in a.name), a.freeze, a.svb, a.allow_partial)
+                dict(x.split("=", 1) for x in a.name), a.freeze, a.svb, a.allow_partial,
+                allow_model_mismatch=a.allow_model_mismatch, replace=Bd.parse_replace(a.replace_rows),
+                allow_excluded_cells=a.allow_excluded_cells)
     models = Bd.parse_models(a.robust) if a.robust else [Bd.Model(a.slack, a.pessimistic_memory)]
+    D.check_models(models)
     seed = D.parse(json.loads(Path(a.seed).read_text())) if a.seed else None
     near = D.parse(json.loads(Path(a.near).read_text())) if a.near else None
     props = a.props.split(",") if a.props else list(D.P)
@@ -120,7 +126,8 @@ def main(argv=None):
     assert D.parse(conf) == {p: [(t, float(c), acc) for t, c, acc in sched[p]] for p in D.P}, "emitted conf differs"
     rows, J, hidden = R.tables(D, sched, a.lint_gate == "on")
     rows.to_csv(out / "per-task.tsv", sep="\t", index=False); J.to_csv(out / "justify.tsv", sep="\t", index=False)
-    summ = dict(tools=D.tools, trust=a.trust, guards=a.guards, lint_gate=a.lint_gate, objective=a.objective,
+    summ = dict(provenance=D.provenance(models, ["optimize.py"] + list(sys.argv[1:] if argv is None else argv)),
+                tools=D.tools, trust=a.trust, guards=a.guards, lint_gate=a.lint_gate, objective=a.objective,
                 fit_models=[m.label() for m in models], seed=a.seed, near=a.near, max_changes=a.max_changes,
                 schedule={p: R.sched_str(D, s) for p, s in sched.items()})
     summ["certificate"] = {p: dict(fit_value=res[p][1].value, upper_bound=res[p][1].bound, exhaustive=res[p][1].exhaustive,

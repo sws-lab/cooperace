@@ -21,4 +21,5 @@ def grid_cap(t, B=core.B, min_cap=15.0):
 
 
 core._cap_of_ticks = grid_cap
+K.EXTRA_PROV.update(cap_grid_s=g, wrapper=__file__)
 K.main(sys.argv[1:])

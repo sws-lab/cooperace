@@ -57,6 +57,7 @@ class Problem:
     folds: list | None = None     # list of sets of groups
     ident: dict = field(default_factory=dict)
     min_cap: float = 15.0
+    prov: dict = field(default_factory=dict)   # build.provenance: table, manifest, task list, implementation, ...
 
     def mask(self, p, fold, part="train"):
         d = self.props[p]
@@ -76,15 +77,24 @@ def sha1_file(f):
 
 
 def problem_from_table(table, freeze, tools, robust="1.0,1.3,1.3p", trust="S", guards=True, decisions=None,
-                       provenance=None, min_cap=15.0):
+                       provenance=None, min_cap=15.0, allow_partial=False, replace=None, allow_model_mismatch=False,
+                       allow_excluded_cells=False, cooperace=None):
+    """allow_partial: a tool with rows on only part of a property's cells runs to its cap without an answer there
+    (otherwise an error); replace: {tool: table} mixed sources (build.Data)."""
     import build as Bd
     decisions = decisions or Bd.DECISIONS
     provenance = provenance or Bd.PROV
-    freeze = freeze or Bd.FREEZE
-    reg = Bd.L.registry_names(Bd.COOPERACE, {"theta": "Theta"})
+    cdir = Bd.cooperace_dir(cooperace)
+    reg = Bd.L.registry_names(cdir, {"theta": "Theta"})
     extra = {t: t for t in tools if t not in reg}            # display names only for tools CoOpeRace does not know
-    D = Bd.Data(table, tools, decisions, guards, False, Bd.COOPERACE, extra, freeze, Bd.SVB, allow_partial=True)
+    D = Bd.Data(table, tools, decisions, guards, False, cdir, extra, freeze, Bd.SVB, allow_partial=allow_partial,
+                allow_model_mismatch=allow_model_mismatch, replace=replace, allow_excluded_cells=allow_excluded_cells)
+    freeze = D.freeze
     models = Bd.parse_models(robust)
+    if any(m.add is not None for m in models):
+        raise SystemExit("portfolio.py has no additive time model (--robust final); use the core engine through "
+                         "optimize.py for it, or --robust 1.0 on a final table")
+    D.check_models(models)
     G, F = D.folds(provenance)
     avg = sum(D.NT.values()) / len(D.NT)
     props = {}
@@ -95,7 +105,10 @@ def problem_from_table(table, freeze, tools, robust="1.0,1.3,1.3p", trust="S", g
     ident = dict(table=sha1_file(Path(table) / "allconc.parquet"), freeze=sha1_file(freeze),
                  decisions=sha1_file(decisions), provenance=sha1_file(provenance), robust=robust, trust=trust,
                  guards=guards, min_cap=min_cap)
-    return Problem(props, [m.label() for m in models], [sorted(f) for f in F], ident, min_cap)
+    if D.replace:                                            # mixed sources change the data: part of the cache key
+        ident["mixed"] = {t: sha1_file(Path(x) / "allconc.parquet") for t, x in sorted(D.replace.items())}
+    return Problem(props, [m.label() for m in models], [sorted(f) for f in F], ident, min_cap,
+                   D.provenance(models))
 
 
 # ------------------------------------------------------------------ worker side
@@ -183,13 +196,14 @@ class Evaluator:
 
     def __init__(self, table=None, freeze=None, robust="1.0,1.3,1.3p", engine="core", cache=None, jobs=8,
                  tools=None, trust="S", guards=True, decisions=None, time_limit=60.0, problem=None, log=None,
-                 max_nodes=None):
+                 max_nodes=None, data_kw=None):
         global _P
         if problem is None:
             if tools is None:
                 import pandas as pd
                 tools = sorted(pd.read_parquet(Path(table) / "allconc.parquet", columns=["tool"]).tool.unique())
-            problem = problem_from_table(table, freeze, list(tools), robust, trust, guards, decisions)
+            problem = problem_from_table(table, freeze, list(tools), robust, trust, guards, decisions,
+                                         **(data_kw or {}))
         self.P = problem
         self.engine, self.jobs, self.tl, self.max_nodes = engine, jobs, time_limit, max_nodes
         self.eng = _engine(engine)
@@ -536,6 +550,10 @@ def main(argv=None):
     ap.add_argument("--time-limit-outer", type=float, default=0.0, help="seconds per n and fold (0: none)")
     ap.add_argument("--near", type=float, default=10.0); ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--folds", action="store_true", help="also select and fit on four folds, score the fifth")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="a tool with rows on only part of a property's cells runs to its cap without an answer there")
+    ap.add_argument("--cooperace", default=str(Bd.COOPERACE), help="commit of this repository or directory")
+    Bd.add_data_args(ap)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     a.freeze = Bd.freeze_arg(ap, a)
@@ -546,7 +564,10 @@ def main(argv=None):
     tools = sorted(set(pool) | set(fin) | {t for s in fixed for t in s})
     t0 = time.time()
     ev = Evaluator(a.table, a.freeze, a.robust, a.engine, a.cache, a.jobs, tools, a.trust, True, None,
-                   a.time_limit_inner, log=log, max_nodes=a.max_nodes or None)
+                   a.time_limit_inner, log=log, max_nodes=a.max_nodes or None,
+                   data_kw=dict(allow_partial=a.allow_partial, replace=Bd.parse_replace(a.replace_rows),
+                                allow_model_mismatch=a.allow_model_mismatch,
+                                allow_excluded_cells=a.allow_excluded_cells, cooperace=a.cooperace))
     log(f"loaded in {time.time() - t0:.0f} s; {len(ev.mem)} cached V_p")
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     m10 = next((m for m in ev.P.models if m == "1"), ev.P.models[0])
@@ -625,7 +646,7 @@ def main(argv=None):
                     time_limit_inner=a.time_limit_inner, time_limit_outer=a.time_limit_outer, near=a.near,
                     vp_computed=ev.computed, vp_cached=len(ev.mem), seconds=round(time.time() - t0, 1),
                     excluded={r.tool: r.reason for r in pooldf.itertuples() if r.include != "yes"},
-                    memory=_memory())
+                    memory=_memory(), provenance=ev.P.prov)
         (out / "summary.json").write_text(json.dumps(summ, indent=1, default=str) + "\n")
 
 

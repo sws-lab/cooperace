@@ -312,9 +312,9 @@ def main(argv=None):
     ap.add_argument("--compare"); ap.add_argument("--sample", type=int, default=0); ap.add_argument("--sample-n")
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--out")
     ap.add_argument("--allow-partial", action="store_true", help="tools without rows for part of the task list run "
-                    "to their cap there (assumed when the pool marks an included tool incomplete)")
+                    "to their cap there (required when the pool marks an included tool incomplete)")
     a = ap.parse_args(argv)
-    a.freeze = Bd.freeze_arg(ap, a)
+    a.freeze = Bd.resolve_freeze(a.table, Bd.freeze_arg(ap, a))
     log = lambda s: print(s, file=sys.stderr, flush=True)  # noqa: E731
     if a.make_pool:
         rows = make_pool(a.table, a.freeze, a.make_pool)
@@ -324,8 +324,8 @@ def main(argv=None):
         ap.error("--out and one of --pool / --tools are required")
     tools, partial = read_pool(a.pool) if a.pool else (sorted(a.tools.split(",")), False)
     if partial and not a.allow_partial:
-        log("the pool includes tools marked incomplete: --allow-partial assumed (a missing row runs to the cap)")
-        a.allow_partial = True
+        raise SystemExit("the pool includes tools marked incomplete: give --allow-partial (a missing row then runs "
+                         "to the cap without an answer)")
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     cfg = dict(table=str(Path(a.table).resolve()), freeze=str(Path(a.freeze).resolve()), robust=a.robust,
                trust=a.trust, guards=a.guards == "on", decisions=str(Path(a.decisions).resolve()),

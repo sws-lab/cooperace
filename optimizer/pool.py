@@ -38,8 +38,9 @@ def main(argv=None):
     ap.add_argument("--fm-tools", default=str(FM)); ap.add_argument("--stale-before", default="2026-11-01")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    a.freeze = Bd.freeze_arg(ap, a)
-    Bd.check_pairing(a.table, Bd.L.freeze_universe(a.freeze), a.freeze)
+    a.freeze = Bd.resolve_freeze(a.table, Bd.freeze_arg(ap, a))
+    print(Bd.table_info(a.table).line(), file=sys.stderr)
+    Bd.check_pairing(a.table, Bd.L.freeze_universe(a.freeze), a.freeze, allow_excluded_cells=a.allow_excluded_cells)
     df = pd.read_parquet(Path(a.table) / "allconc.parquet", columns=["tool", "date", "subcat", "task"])
     df["prop"] = df.subcat.str.split(".").str[1]
     fz = pd.read_csv(a.freeze, sep="\t", dtype=str)
