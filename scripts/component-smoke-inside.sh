@@ -22,12 +22,14 @@ set -uo pipefail
 umask 000
 mkdir -p /sys/fs/cgroup/init /sys/fs/cgroup/benchexec
 while read -r pid; do echo "$pid" > /sys/fs/cgroup/init/cgroup.procs 2>/dev/null; done < /sys/fs/cgroup/cgroup.procs
+# shellcheck disable=SC2013 # cgroup.controllers is one line of controller names: the words are wanted
 for c in $(cat /sys/fs/cgroup/cgroup.controllers); do
   echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control
   echo "+$c" > /sys/fs/cgroup/benchexec/cgroup.subtree_control
 done
 cp -a /in/benchexec-src /home/cwd/
 mkdir -p /home/cwd/benchmark-defs /home/cwd/bin
+# shellcheck disable=SC2015 # the message and exit 3 are meant for a failure of any of the three steps
 cp -a /in/root /home/cwd/bin/cooperace && rmdir "/home/cwd/bin/cooperace/tools/$COMPONENT" \
   && cp -a /in/tool "/home/cwd/bin/cooperace/tools/$COMPONENT" || { echo "cannot copy the tool directory" > /out/environment.txt; exit 3; }
 # An unpacked archive without the record of download-tools.py gets it in the copy
@@ -46,7 +48,8 @@ sampler() {
     find /sys/fs/cgroup/benchexec -mindepth 1 -type d 2>/dev/null | while read -r d; do
       pk=$(cat "$d/pids.peak" 2>/dev/null) || continue
       mp=$(cat "$d/memory.peak" 2>/dev/null); sub=$(find "$d" -mindepth 1 -maxdepth 1 -type d | wc -l)
-      comms=$(for q in $(cat "$d/cgroup.procs" 2>/dev/null); do cat /proc/$q/comm 2>/dev/null; done | sort -u | tr '\n' ',')
+      # shellcheck disable=SC2013 # cgroup.procs has one pid per line, so its words are its lines
+      comms=$(for q in $(cat "$d/cgroup.procs" 2>/dev/null); do cat "/proc/$q/comm" 2>/dev/null; done | sort -u | tr '\n' ',')
       printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$ts" "${d#/sys/fs/cgroup/benchexec}" "$pk" "$mp" "$sub" "$comms"
     done >> "/out/$id.cgroups.tsv"
     sleep 1
