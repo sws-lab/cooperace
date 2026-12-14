@@ -36,7 +36,7 @@ def private_path(var, name):
 DATA = private_path("COOPERACE_DATA", "")                                            # tables and results, dated folders
 FREEZE_FULL = private_path("COOPERACE_FREEZE_FULL", "freeze-tasks.tsv")                # the whole freeze, 3,152 cells
 FREEZE_REDUCED = private_path("COOPERACE_FREEZE_REDUCED", "freeze-minus-open-mrs.tsv")  # without 53 excluded cells
-FREEZE = FREEZE_REDUCED   # default for a pre-run table, as the ledger's: the cells of open sv-benchmarks MRs are excluded
+FREEZE = FREEZE_REDUCED   # default for a pre-run table, as the ledger's: the 53 cells of the tasks of !1847, !1855 and !1865 (merged since) are excluded
 PRERUN_LISTS = (FREEZE_FULL, FREEZE_REDUCED)
 EXCLUSION_KEY = b"minisv_ledger_exclusion"   # Parquet metadata of ledger exports since 18 November
 SVB = private_path("COOPERACE_SVB", "sv-benchmarks")
@@ -198,8 +198,8 @@ def default_freeze(count_also_excluded_tasks=False):
 def add_freeze_args(ap):
     """--freeze TSV and --count-also-excluded-tasks (the ledger's option name); read back with freeze_arg."""
     ap.add_argument("--freeze", help=f"task list (default: from the table's manifest; for a pre-run table without "
-                                     f"one {FREEZE_REDUCED.name}, the freeze without the 53 cells of tasks of open "
-                                     "sv-benchmarks MRs, which count as excluded; a final table without a manifest "
+                                     f"one {FREEZE_REDUCED.name}, the freeze without the 53 cells of tasks of three "
+                                     "sv-benchmarks MRs merged after the freeze; a final table without a manifest "
                                      "needs it)")
     ap.add_argument("--count-also-excluded-tasks", action="store_true",
                     help=f"default task list: the whole freeze ({FREEZE_FULL.name}); needs a pre-run table exported "
