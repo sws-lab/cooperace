@@ -23,6 +23,9 @@ scripts = ["fm-tools", "requests", "beautifulsoup4", "PyYAML"]
 # What the checks of .github/workflows/ci.yml install: `pip install --group dev`
 # (pip 25.1 or later) reads this table without building the project.
 dev = ["PyYAML", "pytest", "requests", "reuse", "ruff~=0.16"]
+# What the tests of the optimizer (optimizer/tests) need, as the job
+# optimizer-tests of the CI installs it: `pip install --group optimizer`.
+optimizer = ["numpy", "pandas", "pyarrow", "pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]

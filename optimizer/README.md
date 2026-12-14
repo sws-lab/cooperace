@@ -24,7 +24,7 @@ Data stays outside the repository and is named by environment variables:
 
 | Variable | What |
 |---|---|
-| `COOPERACE_DATA` | the data tree with the tables, in dated folders (the defaults of `data.py`; the fixed confs of `../derivations/svcomp27/cands.py report`) |
+| `COOPERACE_DATA` | the authors' data tree with the tables in dated folders, which is not published (the defaults of `data.py`; the fixed confs of `../derivations/svcomp27/cands.py report`); the derivation does not read it |
 | `COOPERACE_FREEZE_FULL` | the whole freeze task list (`freeze-tasks.tsv`, 3,152 cells) |
 | `COOPERACE_FREEZE_REDUCED` | the reduced list (`../derivations/svcomp27/freeze-minus-open-mrs.tsv`) |
 | `COOPERACE_SVB` | an sv-benchmarks checkout (the guards read the task sources) |
@@ -46,4 +46,10 @@ the command line and the date.
 
 ## Tests
 
+    python -m pip install --group optimizer   # numpy, pandas, pyarrow and pytest (pyproject.toml)
     python -m pytest -q -p no:cacheprovider optimizer/tests
+
+From the repository's root; the CI runs them (`.github/workflows/ci.yml`, job `optimizer-tests`). `test_core.py`
+takes most of the time, several minutes. The tests of real tables (`test_tables.py`) read them from
+`COOPERACE_TEST_PRERUN_TABLE`, `COOPERACE_TEST_FINAL_TABLE`, `COOPERACE_TEST_COUNTED_TABLE` and
+`COOPERACE_TEST_COUNTED_CELLS` and are skipped without them.
