@@ -28,6 +28,25 @@ competition image has it as `python3-yaml`). The helper scripts need more: [`pyp
 lists their packages as the `scripts` extra, and the packages of the checks in `.github/workflows/ci.yml`
 as the `dev` dependency group. The project is not installed as a package; the launcher runs from its checkout.
 
+## What is in this repository
+
+- The tool: the launcher `cooperace`, its code in `src/cooperace/` and the confs in `conf/`, a strategy per
+  property ([`conf/README.md`](conf/README.md)). The SV-COMP archive holds these.
+- [`optimizer/`](optimizer/README.md): the exact optimizer. From a table of pre-run results it finds per property
+  the schedule (tool order, CPU caps, accepted verdicts) with the highest score under the model, by branch and bound.
+- [`simulator/`](simulator/README.md): the model's execution of a conf on the per-task results of a pre-run. The
+  optimizer takes the property list, the task universe and the guards from it.
+- [`derivations/svcomp27/`](derivations/svcomp27/README.md): how the optimizer computes the submitted conf
+  `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json`, with the command that reproduces it byte for byte from the pre-run
+  table.
+- `scripts/` and `tests/`: downloading the components, building, smoke-testing and uploading the archive (the
+  sections below), and the tool's tests; `.github/workflows/ci.yml` runs the checks that need no component.
+
+The version submitted to SV-COMP 2027 is the tag `svcomp27`, archived on Zenodo as
+[10.5281/zenodo.24375068](https://doi.org/10.5281/zenodo.24375068). Its release
+(<https://github.com/sws-lab/cooperace/releases/tag/svcomp27>) carries the pre-run table the submitted conf was computed
+from, the input of `derivations/svcomp27/`.
+
 ## Bundled components and their licenses
 
 CoOpeRace's own files are under the MIT license (`LICENSE`). The SV-COMP archive also holds, under
