@@ -1,0 +1,13 @@
+{
+  "_comment": "Decisions of 16 November 2026 that the derivation applies. guards: ignoreIfCalls per property, in conf format (display names); exclude: entries never accepted (prop, fm-tools id, verdict): Dartagnan in valid-memsafety (9 wrong trues on 8 Nov, 8 here), sv-sanitizers' no-overflow true.",
+  "guards": {
+    "no-data-race": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"],
+                     "Dartagnan:true": ["pthread_mutexattr_settype"],
+                     "Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy", "pthread_once", "pthread_mutexattr_settype"]},
+    "unreach-call": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"],
+                     "Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy", "pthread_once", "pthread_mutexattr_settype"]},
+    "no-overflow": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy", "pthread_once", "pthread_mutexattr_settype"]},
+    "valid-memsafety": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy", "pthread_once", "pthread_mutexattr_settype"]}
+  },
+  "exclude": [["valid-memsafety", "dartagnan", "true"], ["valid-memsafety", "dartagnan", "false"], ["no-overflow", "sv-sanitizers", "true"]]
+}

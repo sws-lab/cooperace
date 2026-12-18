@@ -1,0 +1,55 @@
+{
+ "_comment": "decisions-2026-11-16.json with no excluded entries: Dartagnan in valid-memsafety and sv-sanitizers in no-overflow re-admitted, as in the earlier candidate conf fv-readmit. Guards unchanged.",
+ "guards": {
+  "no-data-race": {
+   "Dartagnan": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy"
+   ],
+   "Dartagnan:true": [
+    "pthread_mutexattr_settype"
+   ],
+   "Deagle": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy",
+    "pthread_once",
+    "pthread_mutexattr_settype"
+   ]
+  },
+  "unreach-call": {
+   "Dartagnan": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy"
+   ],
+   "Deagle": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy",
+    "pthread_once",
+    "pthread_mutexattr_settype"
+   ]
+  },
+  "no-overflow": {
+   "Deagle": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy",
+    "pthread_once",
+    "pthread_mutexattr_settype"
+   ]
+  },
+  "valid-memsafety": {
+   "Deagle": [
+    "pthread_barrier_init",
+    "pthread_barrier_wait",
+    "pthread_barrier_destroy",
+    "pthread_once",
+    "pthread_mutexattr_settype"
+   ]
+  }
+ },
+ "exclude": []
+}
