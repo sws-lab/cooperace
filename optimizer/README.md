@@ -49,7 +49,7 @@ the command line and the date.
     python -m pip install --group optimizer   # numpy, pandas, pyarrow and pytest (pyproject.toml)
     python -m pytest -q -p no:cacheprovider optimizer/tests
 
-From the repository's root; the CI runs them (`.github/workflows/ci.yml`, job `optimizer-tests`). `test_core.py`
-takes most of the time, several minutes. The tests of real tables (`test_tables.py`) read them from
+From the repository's root; the CI runs them (`.github/workflows/ci.yml`, job `optimizer-tests`). They take about
+16 minutes on one core, most of it in the brute-force comparisons of `test_core.py` and `test_fastcore.py`. The tests of real tables (`test_tables.py`) read them from
 `COOPERACE_TEST_PRERUN_TABLE`, `COOPERACE_TEST_FINAL_TABLE`, `COOPERACE_TEST_COUNTED_TABLE` and
 `COOPERACE_TEST_COUNTED_CELLS` and are skipped without them.
