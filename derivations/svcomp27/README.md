@@ -17,8 +17,9 @@ the pre-run results, with the optimizer in `../../optimizer`.
 ## Inputs
 
 In the repository: the two task lists and `decisions-readmit.json` here, and CoOpeRace's `src/cooperace/components.py`
-(display names) and `conf/witnesses.json` (the lint gate). The command reads these two from the tag `svcomp27`
-(`--cooperace svcomp27`), so it needs a clone of the repository with that tag, not an export. fm-tools is not read.
+(display names) and `conf/witnesses.json` (the lint gate). The command reads these two from the checkout or export
+it runs in; in a clone, `--cooperace svcomp27` reads them from the submitted version instead, which the result depends
+on once they change. fm-tools is not read.
 
 Attached to the release of the tag `svcomp27` (<https://github.com/sws-lab/cooperace/releases/tag/svcomp27>), whose
 notes give the sha256 of every file: `svcomp27-inputs.tar.gz` (13,616,893 bytes), which unpacks to
@@ -47,7 +48,7 @@ The command needs Python 3.10 or later with numpy, pandas, pyarrow and PyYAML. P
            COOPERACE_SVB=/path/to/sv-benchmarks COOPERACE_PROVENANCE=$PWD/inputs/directories.tsv
     TABLE=$PWD/inputs/tables-1205-noesbmc
     python -I gridopt.py optimum g5 --tools goblint,ikos-conc,ugemcutter,dartagnan,deagle,theta,saf,iekke \
-        --decisions readmit --cooperace svcomp27 --table $TABLE --out OUT/g5
+        --decisions readmit --table $TABLE --out OUT/g5
     python -I score.py $TABLE OUT OUT/g5
     sha256sum OUT/svcomp27-opt-g5.json
 
