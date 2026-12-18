@@ -538,8 +538,13 @@ def check_scenarios(property_name, make_strategy, seed, lint, tmp_path, monkeypa
         decider = deciders[0]
         first = min(candidates.values())
         assert decider in candidates and candidates[decider] <= first + tie, where
-        #A component that answered later was stopped, or its answer came after the decision
-        for tool in ignored_after_stop:
+        #A component that answered later was stopped, or its answer came after the decision. One that a limit
+        #stopped (its phase's wall-time limit or the run's budget, each printed with the components it stops)
+        #had ended but was still in its witness check, which counts against the phase's limit: the scaled limits
+        #leave some components a margin of about 0.1 s, which a lint (a Python subprocess) can exceed
+        limit_stopped = {tool for line in lines if line.startswith("CoOpeRace: ") and ": stopping " in line
+                         for tool in line.split(": stopping ", 1)[1].split(", ")}
+        for tool in ignored_after_stop - limit_stopped:
             if verdicts.get(tool, (None,))[0] is not None:
                 assert fakes.ended[tool][3] >= candidates[decider] - tie, where
                 counts["late-rejected"] += 1
