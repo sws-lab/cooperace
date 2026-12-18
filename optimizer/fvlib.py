@@ -1,0 +1,271 @@
+"""First-verdict conf derivation for CoOpeRace: data, model, search, output. Written for the earlier derivation
+scripts; the optimizer (build.py) imports it for the data layer, the time model and the conf output.
+
+Model (the rule of 16 November 2026): per property, a sequence of tools, each with a CPU cap (one tool per
+phase), and one set of accepted entries tool:verdict. The first accepted definite verdict ends the run and is
+delivered with the deciding tool's own witness. A verdict that is not accepted ends that tool and the schedule
+goes on. A cap or the budget (870 s) gives nothing. Score of a delivered verdict = the deciding tool's own
+pre-run row: points only if the validators confirmed that tool's own witness, the penalty if the verdict is
+wrong. With the lint gate, a verdict whose witness is required (conf/witnesses.json) and that WitnessLint
+rejected (validated-concurrency.parquet) is not accepted.
+
+Time of a row = 1 s + slack x pre-run CPU time. A row without data (with --allow-partial) and, in the
+pessimistic memory model, an out-of-memory row run to the cap without an answer.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent                                       # the repository; data.py is in this directory
+sys.path[:0] = [str(HERE), str(REPO / "simulator")]
+from data import FALSE, NONE, TRUE, VNAME, apply_guards, load  # noqa: E402
+import simulate as S  # noqa: E402
+
+PROPS = S.PROPS
+B = 870.0
+MIN_CAP = 15.0
+OVERHEAD = 1.0
+V = {"true": TRUE, "false": FALSE}
+
+
+# ------------------------------------------------------------------ inputs
+def registry_names(cooperace: Path, extra: dict) -> dict:
+    """fm-tools id -> display name, from src/cooperace/components.py of the worktree, plus --name id=Display."""
+    src = (Path(cooperace) / "src/cooperace/components.py").read_text()
+    names = {i: n for n, i in re.findall(r'ComponentSpec\(\s*"([^"]+)",\s*"[^"]+",\s*"([^"]+)"', src)}
+    names.update(extra)
+    return names
+
+
+def witness_required(cooperace: Path) -> set:
+    """{(prop, verdict code)} where conf/witnesses.json requires a witness."""
+    w = json.loads((Path(cooperace) / "conf/witnesses.json").read_text())["properties"]
+    return {(p, V[v]) for p, d in w.items() for v, x in d.items() if x and x.get("required")}
+
+
+def freeze_universe(freeze) -> dict:
+    return S.load_universe(freeze)
+
+
+def check_rows(allconc, tools, U, allow_partial) -> dict:
+    """Missing rows per tool and property; raises unless allow_partial."""
+    df = pd.read_parquet(allconc, columns=["tool", "subcat", "task"])
+    miss = {}
+    for t in tools:
+        x = df[df.tool == t]
+        for p, sub in PROPS.items():
+            have = set(x[x.subcat == sub].task)
+            n = sum(1 for k in U[p] if k not in have)
+            if 0 < n < len(U[p]):                         # no row at all: the tool does not enter that property
+                miss[(t, p)] = n
+    if miss:
+        msg = "; ".join(f"{t} {p}: {n} of {len(U[p])} tasks without a row" for (t, p), n in sorted(miss.items()))
+        if not allow_partial:
+            raise SystemExit(f"tools without rows for part of the frozen set: {msg}\n"
+                             "(--allow-partial runs them to their cap without an answer on those tasks)")
+        print(f"warning (--allow-partial): {msg}", file=sys.stderr)
+    return miss
+
+
+def calls(svb, tasks, funcs) -> dict:
+    return {t: (S.called_functions(Path(svb), t, set(funcs)) or set()) for t in tasks}
+
+
+def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) -> dict:
+    """{prop: Prop} (optconf data layout) for the tools, with guards, OOM mask and lint outcome.
+    guards: {prop: {"Display" or "Display:verdict": [functions]}} or None."""
+    allconc = Path(table) / "allconc.parquet"
+    P = load(list(tools), allconc=allconc, freeze=freeze)
+    for p, d in P.items():                               # a tool with no row in a property does not enter it
+        if d.tools != list(tools):
+            print(f"note: {p}: no rows, not used there: {sorted(set(tools) - set(d.tools))}", file=sys.stderr)
+    if guards:
+        inv = {n: i for i, n in names.items()}
+        allf = {f for g in guards.values() for fs in g.values() for f in fs}
+        C = calls(svb, sorted({t for d in P.values() for t in d.tasks}), allf)
+        for p, d in P.items():
+            g = {}
+            for k, fs in guards.get(p, {}).items():
+                n, _, v = k.partition(":")
+                g[(inv.get(n, n), V[v] if v else None)] = fs
+            P[p] = apply_guards(d, g, C)
+    df = pd.read_parquet(allconc, columns=["tool", "subcat", "task", "status"])
+    oom = df[df.status.astype(str).str.contains("OUT OF MEMORY|out of memory", regex=True)]
+    vf = Path(table) / "table/validated-concurrency.parquet"
+    lint = {}
+    if vf.exists():
+        w = pd.read_parquet(vf, columns=["validator", "verifier", "subcategory", "task", "status"])
+        w = w[w.validator == "witnesslint"]
+        lint = {(r.verifier, r.subcategory, r.task): r.status == "done" for r in w.itertuples()}
+    for p, d in P.items():
+        s = set(zip(oom[oom.subcat == PROPS[p]].tool, oom[oom.subcat == PROPS[p]].task))
+        d.oom = np.array([[(t, k) in s for k in d.tasks] for t in d.tools])
+        d.lint_reject = np.array([[lint.get((t, PROPS[p], k)) is False for k in d.tasks] for t in d.tools])
+        d.has_lint = np.array([any((t, PROPS[p], k) in lint for k in d.tasks) for t in d.tools])
+    return P
+
+
+# ------------------------------------------------------------------ model
+def times(d, slack, pess=False, gate: set | None = None, nosan_tool: str | None = None):
+    """(answers, end times) under the slack model; pess: OOM rows run to the cap without an answer;
+    gate: required (prop, verdict) set, lint-rejected verdicts there are not accepted; nosan_tool: its answers removed."""
+    e = np.where(np.isfinite(d.end) & (d.end > 0), OVERHEAD + slack * d.end, d.end)
+    a = d.ans.copy()
+    if pess:
+        e = np.where(d.oom, np.inf, e); a = np.where(d.oom, NONE, a)
+    if gate:
+        req = np.zeros_like(a, bool)
+        for v in (TRUE, FALSE):
+            if (d.name, v) in gate:
+                req |= a == v
+        a = np.where(req & d.lint_reject, NONE, a)
+    if nosan_tool and nosan_tool in d.tools:
+        a[d.tools.index(nosan_tool)] = NONE
+    return a, e
+
+
+def evaluate(d, sched, A, E, mask=None, detail=False):
+    """sched: [(tool, cap, frozenset(verdicts))] in run order."""
+    n = d.n
+    el = np.zeros(n); dec = np.zeros(n, bool); who = np.full(n, -1); pts = np.zeros(n)
+    for t, cap, acc in sched:
+        i = d.ti(t)
+        act = ~dec & (el < B)
+        e = E[i]
+        ok = act & np.isin(A[i], list(acc)) & (e <= cap) & (el + e <= B)
+        pts[ok] = d.score[i][ok]; who[ok] = i; dec |= ok
+        el = el + np.where(act & ~ok, np.minimum(e, cap), 0.0)
+    m = np.ones(n, bool) if mask is None else mask
+    if detail:
+        return float(pts[m].sum()), dict(pts=pts, who=who, el=np.minimum(el, B))
+    return float(pts[m].sum())
+
+
+def options(trust, d, t, exclude):
+    i = d.ti(t)
+    has = {v for v in (TRUE, FALSE) if (d.ans[i] == v).any()}
+    if trust == "S" and any((d.name, t, v) in exclude for v in has):
+        return []
+    has = {v for v in has if (d.name, t, v) not in exclude}
+    if not has:
+        return []
+    full = frozenset(has)
+    return [full] if trust == "S" else [frozenset([v]) for v in has] + ([full] if len(has) == 2 else [])
+
+
+def grid(d, t, A, E):
+    i = d.ti(t)
+    ts = E[i][(A[i] != NONE) & np.isfinite(E[i]) & (E[i] <= B)]
+    g = {B}
+    if len(ts):
+        for q in np.linspace(0.1, 1, 10):
+            g.add(float(min(B, max(MIN_CAP, np.ceil(np.quantile(ts, q) + 0.5)))))
+        g.add(float(max(MIN_CAP, np.ceil(ts.max() + 0.5))) if ts.max() + 0.5 <= B else B)
+    return sorted(g)
+
+
+def optimize(d, tools, trust, exclude, A, E, mask=None, rounds=60):
+    """Local search: insert / change cap / change entries / remove / move, best improvement first."""
+    tools = [t for t in tools if t in d.tools and options(trust, d, t, exclude)]
+    G = {t: grid(d, t, A, E) for t in tools}
+    f = lambda s: evaluate(d, s, A, E, mask=mask)  # noqa: E731
+    cur, best = [], 0.0
+    for _ in range(rounds):
+        cands = []
+        used = {t for t, _, _ in cur}
+        for t in tools:
+            if t in used:
+                continue
+            for pos in range(len(cur) + 1):
+                for cap in G[t]:
+                    for acc in options(trust, d, t, exclude):
+                        cands.append(cur[:pos] + [(t, cap, acc)] + cur[pos:])
+        for j, (t, cap, acc) in enumerate(cur):
+            for c2 in G[t]:
+                if c2 != cap:
+                    cands.append(cur[:j] + [(t, c2, acc)] + cur[j + 1:])
+            for a2 in options(trust, d, t, exclude):
+                if a2 != acc:
+                    cands.append(cur[:j] + [(t, cap, a2)] + cur[j + 1:])
+            cands.append(cur[:j] + cur[j + 1:])
+            rest = cur[:j] + cur[j + 1:]
+            for pos in range(len(rest) + 1):
+                if pos != j:
+                    cands.append(rest[:pos] + [cur[j]] + rest[pos:])
+        vals = [f(c) for c in cands]
+        k = int(np.argmax(vals)) if vals else -1
+        if k < 0 or vals[k] <= best + 1e-9:
+            break
+        cur, best = cands[k], vals[k]
+    return cur, best
+
+
+def norm(raw: dict, ntask: dict) -> float:
+    avg = sum(ntask.values()) / len(ntask)
+    return sum(raw[p] / ntask[p] for p in raw) * avg
+
+
+# ------------------------------------------------------------------ output
+def emit(d, sched, names, guards):
+    phases, caps = [], {}
+    for t, cap, _ in sched:
+        n = names[t]
+        if cap < B - 1:
+            caps[n] = int(np.ceil(cap))
+            phases.append({"tools": [n], "wallTimeLimit": int(np.ceil(cap) * 1.5 + 15)})
+        else:
+            phases.append([n])
+    ents = [names[t] if acc == frozenset([TRUE, FALSE]) else f"{names[t]}:{VNAME[next(iter(acc))]}" for t, _, acc in sched]
+    st = {"firstVerdict": True, "phases": phases, "cpuTimeLimits": caps,
+          "memoryLimits": {e.split(":")[0]: "90%" for e in ents}, "runCpuTimeBudget": int(B), "answers": [ents]}
+    if guards:
+        acc = {names[t]: a for t, _, a in sched}
+        g = {k: fs for k, fs in guards.get(d.name, {}).items()
+             if k.split(":")[0] in acc and (":" not in k or V[k.split(":")[1]] in acc[k.split(":")[0]])}
+        if g:
+            st["ignoreIfCalls"] = g
+    return st
+
+
+def parse(conf, names):
+    inv = {n: i for i, n in names.items()}
+    out = {}
+    for p, st in conf["properties"].items():
+        acc = {}
+        for e in st["answers"][0]:
+            n, _, v = e.partition(":")
+            acc[inv.get(n, n)] = frozenset([TRUE, FALSE]) if not v else frozenset([V[v]])
+        out[p] = [(inv.get(n, n), float(st["cpuTimeLimits"].get(n, B)), acc[inv.get(n, n)])
+                  for n in ((ph["tools"] if isinstance(ph, dict) else ph)[0] for ph in st["phases"])]
+    return out
+
+
+def set_cap(conf, prop, name, cap):
+    c = json.loads(json.dumps(conf)); st = c["properties"][prop]
+    if cap >= B:
+        st["cpuTimeLimits"].pop(name, None)
+        st["phases"] = [[name] if isinstance(ph, dict) and ph["tools"] == [name] else ph for ph in st["phases"]]
+    else:
+        st["cpuTimeLimits"][name] = int(cap)
+        st["phases"] = [{"tools": [name], "wallTimeLimit": int(int(cap) * 1.5 + 15)}
+                        if (ph == [name] or (isinstance(ph, dict) and ph["tools"] == [name])) else ph for ph in st["phases"]]
+    return c
+
+
+def old_format(conf):
+    """The first-verdict conf in the format of the current loader: one bracket per tool in run order, no witness
+    from another tool. simulate.py on it gives the first-verdict model's numbers when no gate is used."""
+    c = json.loads(json.dumps(conf))
+    for st in c["properties"].values():
+        ents = st["answers"][0]; st.pop("firstVerdict")
+        order = [(ph["tools"] if isinstance(ph, dict) else ph)[0] for ph in st["phases"]]
+        st["answers"] = [[e for e in ents if e.split(":")[0] == t] for t in order]
+        st["witnesses"] = []
+    return c

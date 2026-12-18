@@ -1,0 +1,38 @@
+# Optimizer
+
+The exact optimizer of CoOpeRace's first-verdict configurations. Given a table of the pre-run results, it finds per
+property the schedule (tool order, CPU caps, accepted verdicts) with the highest score under the time model, by branch
+and bound.
+
+- `core.py`, `fastcore.py`: the model's evaluator and the two search engines.
+- `fvlib.py`: the first-verdict model (data layer, time model, conf output); `data.py`: the table loader.
+- `build.py`: the inputs (tables, decisions, time models) as `core.Instance` objects; `fvout.py`: output.
+- `optimize.py`: fits on a table (`--folds` for held-out scores).
+- `portfolio.py`: the optimal n-tool portfolios of a pool; `pool.py` writes the pool; `portfolio_check.py` recomputes
+  them independently; `portfolio_report.py` reports on given tool sets (leave-one-out, swaps, folds).
+- `PROOFS.md`: the theorems of the Lean development behind the search, and an audit of the code against them.
+
+`../derivations/svcomp27` computes the submitted conf with it.
+
+Python 3.10 or later with numpy, pandas and pyarrow (PyYAML for the guards). Modules import each other by their flat
+names; the scripts put this directory and `../simulator` on `sys.path` themselves.
+
+## Inputs
+
+Data stays outside the repository and is named by environment variables:
+
+| Variable | What |
+|---|---|
+| `COOPERACE_DATA` | the data tree with the tables, in dated folders (the defaults of `data.py`; the fixed confs of `../derivations/svcomp27/cands.py report`) |
+| `COOPERACE_FREEZE_FULL` | the whole freeze task list (`freeze-tasks.tsv`, 3,152 cells) |
+| `COOPERACE_FREEZE_REDUCED` | the reduced list (`../derivations/svcomp27/freeze-minus-open-mrs.tsv`) |
+| `COOPERACE_SVB` | an sv-benchmarks checkout (the guards read the task sources) |
+| `COOPERACE_PROVENANCE` | `directories.tsv`, provenance groups for the folds |
+| `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository) |
+| `COOPERACE_FMTOOLS` | fm-tools `data/` (`pool.py`, `portfolio_check.py`) |
+
+An unset variable gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in the message.
+
+## Tests
+
+    python -m pytest -q -p no:cacheprovider optimizer/tests
