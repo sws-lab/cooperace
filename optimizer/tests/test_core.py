@@ -63,6 +63,7 @@ def brute(inst, caps=None, nowrong=False, ref=None, max_changes=None):
     return best, arg
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(8))
 def test_exact_equals_brute_force_trust_S_4_tools(seed):
     rng = np.random.default_rng(seed)
@@ -72,6 +73,7 @@ def test_exact_equals_brute_force_trust_S_4_tools(seed):
     assert r.exhaustive and np.isclose(r.value, b) and np.isclose(core.value(inst, r.sched), r.value)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(8))
 def test_exact_equals_brute_force_trust_P_3_tools(seed):
     rng = np.random.default_rng(100 + seed)
@@ -80,6 +82,7 @@ def test_exact_equals_brute_force_trust_P_3_tools(seed):
     assert r.exhaustive and np.isclose(r.value, brute(inst)[0])
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(8))
 def test_never_wrong_and_change_limit(seed):
     rng = np.random.default_rng(200 + seed)
@@ -110,6 +113,7 @@ def test_tt_key_under_change_limit(order):
         assert r.exhaustive and r.value == 6.0 and core.changes(ref, r.sched) <= 1
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(10))
 def test_caps_between_answer_times_gain_at_most_the_wrong_answer_bound(seed):
     """All expressible integer caps (1..B-2 and uncapped) against the candidate caps."""
@@ -185,6 +189,7 @@ def _ref_eval(inst, s, m):
     return tot
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(6))
 def test_additive_terms(seed):
     """Additive model: evaluate equals a per-task reference, the sweep equals the dense children, and the

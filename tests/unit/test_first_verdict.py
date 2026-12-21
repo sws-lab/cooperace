@@ -264,6 +264,7 @@ class BatchingQueue(queue.Queue):
         return super().get(block, timeout)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(6))
 def test_of_two_answers_seen_at_once_the_first_by_phase_then_place_decides(seed, monkeypatch, capsys):
     monkeypatch.setattr(strategy.queue, "Queue", BatchingQueue)
@@ -401,6 +402,7 @@ def fast(monkeypatch):
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("lint", [False, True], ids=["internal-check", "witnesslint"])
 @pytest.mark.parametrize("property_name", list(PROPERTY_FILES))
 def test_random_scenarios_deliver_the_chronologically_first_accepted_verdict_with_its_own_witness(
@@ -440,6 +442,7 @@ def test_the_fv_theta_conf_is_in_the_mode_in_every_property(variant):
     assert all(len(loaded.answers) == 1 for loaded in strategies.values())
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("variant", list(FV_CONFS))
 @pytest.mark.parametrize("lint", [False, True], ids=["internal-check", "witnesslint"])
 @pytest.mark.parametrize("property_name", list(PROPERTY_FILES))

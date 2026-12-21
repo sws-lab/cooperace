@@ -30,6 +30,12 @@ optimizer = ["numpy", "pandas", "pyarrow", "pytest"]
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
 pythonpath = ["."]
+# The CI runs `-m "not slow"`: the fundamentals. The tests marked slow are the
+# randomized cross-checks (random scenarios through the real scheduler, which
+# waits in real time, and brute-force comparisons over many seeds); a plain
+# `pytest` runs them too, about 50 minutes for tests/unit and 15 for
+# optimizer/tests.
+markers = ["slow: a randomized cross-check over many seeds or scenarios, not run by the CI"]
 
 [tool.ruff]
 line-length = 120

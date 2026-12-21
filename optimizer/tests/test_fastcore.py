@@ -32,6 +32,7 @@ def same(inst, a, b, **kw):
         assert core.changes(kw["ref"], b.sched) <= kw["max_changes"]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(40))
 def test_equals_core_synthetic(seed):
     rng = np.random.default_rng(1000 + seed)
@@ -44,6 +45,7 @@ def test_equals_core_synthetic(seed):
         assert np.isclose(c.value, a.value) and c.exhaustive
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(10))
 def test_equals_brute_force_and_change_limit(seed):
     rng = np.random.default_rng(2000 + seed)
@@ -123,6 +125,7 @@ def test_prepared_instance_equals_built_instance():
         assert np.isclose(a.value, b.value) and b.exhaustive
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(4))
 def test_change_limit_without_a_schedule_within_it(seed):
     """References that no schedule is near before the search ends (a tool the instance lacks, K small): the search

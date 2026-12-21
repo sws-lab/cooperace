@@ -192,6 +192,7 @@ def _random_node(rng, inst, depth):
     return node
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(12))
 def test_node_bound_is_admissible_core_and_fast(seed):
     rng = np.random.default_rng(300 + seed)
@@ -226,6 +227,7 @@ def test_node_bound_is_admissible_core_and_fast(seed):
 
 
 # ------------------------------------------------------------------ cap_theorem, cap_counterexample, candCap_cover
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(8))
 def test_cap_theorem_with_burn_bound(seed):
     rng = np.random.default_rng(400 + seed)
@@ -304,6 +306,7 @@ def test_fastcore_cap_dominance(seed):
                                for t in taus for m in range(inst.M)) for j2 in np.flatnonzero(keep[:j]))
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(8))
 def test_fastcore_equals_brute_force(seed):
     rng = np.random.default_rng(600 + seed)
@@ -361,6 +364,7 @@ def test_oracle_needs_a_slowest_model():
         _ev(inst)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(10))
 def test_true_restriction_lemma(seed):
     """value_remove_tool: t without a positive accepted answer, no other member with a negative accepted-capable

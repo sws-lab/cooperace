@@ -163,6 +163,7 @@ def test_deagle_s_true_after_the_wall_time_limit_stopped_gemcutter_is_delivered(
     assert took >= 2.0
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("seed", range(3))
 def test_random_scenarios_keep_the_veto(run, seed):
     """Over random scenarios of Deagle and GemCutter (around the scaled wall-time limit of phase 2, 1.5 s)

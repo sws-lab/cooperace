@@ -1,10 +1,11 @@
 name: CI
 
-# The checks that need no component under tools/ and no BenchExec run: lint,
-# license headers, shell scripts, the launcher and the unit tests, and in a job
-# of its own the optimizer's tests. The integration suite (tests/integration)
-# and the smoke test of the archive (make svcomp) need the components and
-# Docker and are run by hand.
+# The fundamentals, which need no component under tools/ and no BenchExec run:
+# lint, license headers, shell scripts, the launcher and the unit tests, and in
+# a job of its own the optimizer's tests. The tests marked slow (randomized
+# cross-checks, about an hour; pyproject.toml), the integration suite
+# (tests/integration) and the smoke test of the archive (make svcomp) are run
+# by hand.
 on:
   push:
   pull_request:
@@ -51,7 +52,7 @@ jobs:
           grep -q '^CoOpeRace ' version.txt
 
       - name: Unit tests
-        run: python -m pytest -q tests/unit
+        run: python -m pytest -q -m "not slow" tests/unit
 
   # The optimizer's tests, on generated instances: they need no table and no
   # component (the tests of real tables are skipped without them).
@@ -72,4 +73,4 @@ jobs:
           python -m pip install --group optimizer
 
       - name: Optimizer tests
-        run: python -m pytest -q -p no:cacheprovider optimizer/tests
+        run: python -m pytest -q -p no:cacheprovider -m "not slow" optimizer/tests

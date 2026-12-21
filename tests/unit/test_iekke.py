@@ -377,6 +377,7 @@ def fast(monkeypatch):
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("property_name", d15.PROPERTIES)
 def test_d15_on_the_iekke_conf(property_name, tmp_path, monkeypatch, capsys, fast):
     """The invariant of cooperace/D15 (test_no_synthesized_verdicts.py) on the
@@ -387,6 +388,7 @@ def test_d15_on_the_iekke_conf(property_name, tmp_path, monkeypatch, capsys, fas
         "svcomp27-iekke", property_name, tmp_path, monkeypatch, capsys, None)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("lint", [False, True], ids=["internal-check", "witnesslint"])
 @pytest.mark.parametrize("property_name", list(test_first_verdict.PROPERTY_FILES))
 def test_first_verdict_scenarios_on_the_iekke_conf(property_name, lint, tmp_path, monkeypatch, capsys, fast):

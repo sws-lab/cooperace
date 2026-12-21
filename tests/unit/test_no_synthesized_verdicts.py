@@ -162,6 +162,7 @@ def scaled_conf(original=CONF):
     return conf
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("property_name", PROPERTIES)
 @pytest.mark.parametrize("conf_name", list(CONFS))
 def test_a_definite_result_is_a_component_s_accepted_verdict_and_otherwise_unknown(
