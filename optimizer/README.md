@@ -31,10 +31,14 @@ Data other than the task lists is outside the repository and named by environmen
 | `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository); `--cooperace REV` reads them from a commit instead, such as the tag `svcomp27` |
 | `COOPERACE_IMPL_CACHE` | where the files of a commit are extracted (default: a directory in the system's temporary directory) |
 | `COOPERACE_FMTOOLS` | fm-tools `data/` (`pool.py`, `portfolio_check.py`) |
-| `COOPERACE_LEDGER_BASE` | the directory a table's relative ledger root (Parquet metadata `minisv_ledger_root`) is relative to |
+| `COOPERACE_LEDGER_BASE` | the directory that the root in a table's metadata (`minisv_ledger_root`) is relative to, if it is a relative path |
 
 An unset variable without a default gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in
 the message.
+
+The program that exports the tables is not part of this repository. It records what a table is in a `manifest.json`
+in the table's directory or in the Parquet metadata, under keys that begin with `minisv_ledger_`. A table with neither a
+manifest nor a phase, such as the one the submitted conf was computed from, is read as a pre-run table.
 
 Every command prints what the table is (`build.table_info`: phase, limits, exclusion, cells, manifest) and refuses a
 task list or time model that does not go with it: a final table with the pre-run task lists or under the pre-run

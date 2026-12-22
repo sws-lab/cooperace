@@ -37,7 +37,11 @@ FREEZE_FULL = Path(os.environ.get("COOPERACE_FREEZE_FULL") or DERIVE / "freeze-t
 FREEZE_REDUCED = Path(os.environ.get("COOPERACE_FREEZE_REDUCED") or DERIVE / "freeze-minus-open-mrs.tsv")   # without 53 cells
 FREEZE = FREEZE_REDUCED   # default for a pre-run table: without the 53 cells of the tasks that sv-benchmarks !1847, !1855 and !1865 changed
 PRERUN_LISTS = (FREEZE_FULL, FREEZE_REDUCED)
-EXCLUSION_KEY = b"minisv_ledger_exclusion"   # Parquet metadata of ledger exports since 18 November
+# The program that exports the result tables, which is not part of this repository, records in their Parquet metadata
+# what a table is, under keys with this prefix: its manifest, or its phase, limits and root, and in "exclusion" whether
+# the excluded cells were left out (README.md, "Inputs").
+KEY_PREFIX = b"minisv_ledger_"
+EXCLUSION_KEY = KEY_PREFIX + b"exclusion"
 SVB = private_path("COOPERACE_SVB", "sv-benchmarks")
 PROV = private_path("COOPERACE_PROVENANCE", "directories.tsv")
 DECISIONS = DERIVE / "decisions-2026-11-16.json"
@@ -83,20 +87,20 @@ def table_info(table) -> TableInfo:
     import pyarrow.parquet as pq
     table = Path(table)
     meta = pq.read_schema(table / "allconc.parquet").metadata or {}
-    g = lambda k: meta.get(k, b"").decode()  # noqa: E731
+    g = lambda name: meta.get(KEY_PREFIX + name, b"").decode()  # noqa: E731
     man, msha = None, None
     if (table / "manifest.json").exists():
         msha = sha256_file(table / "manifest.json")
         man = json.loads((table / "manifest.json").read_text())
-    elif g(b"minisv_ledger_manifest"):
-        man = json.loads(g(b"minisv_ledger_manifest"))
-        msha = g(b"minisv_ledger_manifest_sha256") or hashlib.sha256(meta[b"minisv_ledger_manifest"]).hexdigest()
+    elif g(b"manifest"):
+        man = json.loads(g(b"manifest"))
+        msha = g(b"manifest_sha256") or hashlib.sha256(meta[KEY_PREFIX + b"manifest"]).hexdigest()
     names = pq.read_schema(table / "allconc.parquet").names
     cols = [c for c in LIMIT_COLUMNS if c in names]       # the run limits, if the table has them per row
     df = pd.read_parquet(table / "allconc.parquet", columns=["subcat", "task"] + cols)
     df = df[df.subcat.isin(L.PROPS.values())]
     cells = int(df[["subcat", "task"]].drop_duplicates().shape[0])
-    exl = g(EXCLUSION_KEY)
+    exl = g(b"exclusion")
     info = _table_info_meta(table, g, meta, man, msha, cells, exl)
     if len(cols) == len(LIMIT_COLUMNS):                   # the rows' own limits win over manifest and metadata
         lim = df[cols].drop_duplicates().sort_values(cols)
@@ -122,11 +126,11 @@ def _table_info_meta(table, g, meta, man, msha, cells, exl) -> TableInfo:
         return TableInfo(str(table), "manifest", ",".join(phases), limits, mode, ex.get("path"), ex.get("sha256"),
                          cells, msha, man)
     mode = "left out" if "left out" in exl else ("counted" if exl else "unknown")
-    if g(b"minisv_ledger_phase"):
-        root = g(b"minisv_ledger_root")
+    if g(b"phase"):
+        root = g(b"root")
         rootp = Path(root) if Path(root).is_absolute() else private_path("COOPERACE_LEDGER_BASE", "") / root
         ex = rootp / "excluded-tasks.tsv"
-        return TableInfo(str(table), "metadata", g(b"minisv_ledger_phase"), g(b"minisv_ledger_limits"), mode,
+        return TableInfo(str(table), "metadata", g(b"phase"), g(b"limits"), mode,
                          str(ex) if ex.exists() else None, sha256_file(ex) if ex.exists() else None, cells, None)
     return TableInfo(str(table), "old", "pre-run", "pre-run (3 GB, 1 core; assumed)", mode, None, None, cells, None)
 
@@ -195,14 +199,14 @@ def default_freeze(count_also_excluded_tasks=False):
 
 
 def add_freeze_args(ap):
-    """--freeze TSV and --count-also-excluded-tasks (the ledger's option name); read back with freeze_arg."""
+    """--freeze TSV and --count-also-excluded-tasks (named as the export's option); read back with freeze_arg."""
     ap.add_argument("--freeze", help=f"task list (default: from the table's manifest; for a pre-run table without "
                                      f"one {FREEZE_REDUCED.name}, the freeze without the 53 cells of tasks of three "
                                      "sv-benchmarks MRs merged after the freeze; a final table without a manifest "
                                      "needs it)")
     ap.add_argument("--count-also-excluded-tasks", action="store_true",
                     help=f"default task list: the whole freeze ({FREEZE_FULL.name}); needs a pre-run table exported "
-                         "with the same option (or before 18 November)")
+                         "with the same option (or without the metadata key that says so)")
     ap.add_argument("--allow-excluded-cells", action="store_true",
                     help="accept a task list with cells of the table's exclusion file (a final table exported with "
                          "--count-also-excluded-tasks still has them)")
@@ -217,8 +221,8 @@ def freeze_arg(ap, a):
 
 
 def table_leaves_out_excluded(table):
-    """True if the export left out the ledger's excluded cells (metadata minisv_ledger_exclusion says 'left out');
-    an export without the key (before 18 November) or made with --count-also-excluded-tasks is full."""
+    """True if the export left out the excluded cells (the metadata key EXCLUSION_KEY says 'left out'); an export
+    without the key or made with --count-also-excluded-tasks is full."""
     import pyarrow.parquet as pq
     meta = pq.read_schema(Path(table) / "allconc.parquet").metadata or {}
     return b"left out" in meta.get(EXCLUSION_KEY, b"")
@@ -264,7 +268,7 @@ def check_pairing(table, U, freeze, info: TableInfo | None = None, allow_exclude
     ex = excluded_of(info) if info.kind != "old" else None
     hit = sorted((p, t) for p, t in (ex if ex is not None else excluded_cells()) if t in U.get(p, ()))
     if hit:
-        raise SystemExit(f"{table} was exported without the ledger's excluded cells (Parquet metadata "
+        raise SystemExit(f"{table} was exported without its excluded cells (Parquet metadata "
                          f"{EXCLUSION_KEY.decode()}), but the task list {freeze} has {len(hit)} of them (e.g. "
                          f"{hit[0][1]} {hit[0][0]}). Use the default list "
                          f"({'the manifest' if info.manifest is not None else FREEZE_REDUCED.name}) or a table "
