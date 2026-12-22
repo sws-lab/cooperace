@@ -1,0 +1,9 @@
+conf	property	schedule
+sigma0	no-data-race	ikos-conc 25, deagle 105, goblint 15 true, ugemcutter 15, dartagnan 645, theta 60, iekke 485
+sigma0	unreach-call	iekke 105, deagle 265, theta 80, ugemcutter 315, goblint 15 true, dartagnan 210
+sigma0	no-overflow	theta 20, iekke 285, saf 15, ugemcutter 330, dartagnan 205, goblint 15 true, deagle 20
+sigma0	valid-memsafety	goblint 15 true, saf 15 true, theta 370, deagle 30, ugemcutter 415, dartagnan 105, iekke 490
+opt_F	no-data-race	ikos-conc 20, iekke 475, dartagnan 320, goblint 15 true, theta 435
+opt_F	unreach-call	deagle 260, dartagnan 85, ugemcutter 140, theta 500, iekke 65
+opt_F	no-overflow	iekke 125, saf 15, theta 40, deagle 15, dartagnan 150, ugemcutter 530
+opt_F	valid-memsafety	iekke 15, dartagnan 515, ugemcutter 275, theta 40, goblint 15 true

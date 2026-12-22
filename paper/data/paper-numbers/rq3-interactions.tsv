@@ -1,0 +1,281 @@
+game	property	i	j	index	max_second_diff	max_second_diff_raw	max_coalition	positive_second_diffs	second_diffs
+scheduled	no-data-race	goblint	ikos-conc	-162.29	-14.94	-24	ugemcutter,dartagnan,deagle,saf,iekke	0	64
+scheduled	no-data-race	goblint	ugemcutter	-114.63	-1.24	-2	ikos-conc	0	64
+scheduled	no-data-race	goblint	dartagnan	-100.80	0.00	0	ikos-conc	0	64
+scheduled	no-data-race	goblint	deagle	-136.49	0.00	0	ikos-conc	0	64
+scheduled	no-data-race	goblint	theta	-116.95	0.00	0	ikos-conc	0	64
+scheduled	no-data-race	goblint	saf	-95.83	0.00	0	ikos-conc	0	64
+scheduled	no-data-race	goblint	iekke	-141.82	0.00	0	ikos-conc	0	64
+scheduled	no-data-race	ikos-conc	ugemcutter	-174.86	-2.49	-4	goblint,deagle,theta,saf	0	64
+scheduled	no-data-race	ikos-conc	dartagnan	-133.89	1.24	2	goblint,deagle,theta,iekke	2	64
+scheduled	no-data-race	ikos-conc	deagle	-163.25	0.00	0	goblint,iekke	0	64
+scheduled	no-data-race	ikos-conc	theta	-186.86	-4.98	-8	goblint,ugemcutter,dartagnan,saf	0	64
+scheduled	no-data-race	ikos-conc	saf	-116.82	0.00	0	goblint,ugemcutter,dartagnan,theta	0	64
+scheduled	no-data-race	ikos-conc	iekke	-179.17	0.00	0	goblint,ugemcutter,dartagnan,deagle,theta	0	64
+scheduled	no-data-race	ugemcutter	dartagnan	-119.23	1.24	2	goblint,deagle,theta	13	64
+scheduled	no-data-race	ugemcutter	deagle	-131.79	0.00	0	ikos-conc,dartagnan	0	64
+scheduled	no-data-race	ugemcutter	theta	-164.85	0.00	0	ikos-conc,dartagnan	0	64
+scheduled	no-data-race	ugemcutter	saf	-94.02	1.24	2	dartagnan,iekke	2	64
+scheduled	no-data-race	ugemcutter	iekke	-139.76	0.62	1	deagle,theta,saf	1	64
+scheduled	no-data-race	dartagnan	deagle	-130.93	0.00	0	goblint,iekke	0	64
+scheduled	no-data-race	dartagnan	theta	-139.16	-6.22	-10	iekke	0	64
+scheduled	no-data-race	dartagnan	saf	-93.83	1.24	2	ugemcutter,iekke	2	64
+scheduled	no-data-race	dartagnan	iekke	-145.99	-1.24	-2	ikos-conc,deagle,theta,saf	0	64
+scheduled	no-data-race	deagle	theta	-140.11	1.24	2	goblint,ugemcutter,dartagnan,saf	9	64
+scheduled	no-data-race	deagle	saf	-111.08	0.00	0	goblint,dartagnan	0	64
+scheduled	no-data-race	deagle	iekke	-169.05	0.00	0	ikos-conc,dartagnan	0	64
+scheduled	no-data-race	theta	saf	-102.92	0.00	0	ikos-conc,dartagnan	0	64
+scheduled	no-data-race	theta	iekke	-157.36	0.00	0	goblint,ugemcutter,dartagnan,saf	0	64
+scheduled	no-data-race	saf	iekke	-118.02	0.00	0	ikos-conc,dartagnan	0	64
+scheduled	unreach-call	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	goblint	ugemcutter	-19.68	-5.99	-6	dartagnan,theta	0	64
+scheduled	unreach-call	goblint	dartagnan	-12.35	0.00	0	ugemcutter	0	64
+scheduled	unreach-call	goblint	deagle	-10.44	0.00	0	ugemcutter	0	64
+scheduled	unreach-call	goblint	theta	-11.77	0.00	0	ugemcutter	0	64
+scheduled	unreach-call	goblint	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	goblint	iekke	-11.69	1.00	1	deagle,theta	4	64
+scheduled	unreach-call	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ikos-conc	theta	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ikos-conc	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ugemcutter	dartagnan	-156.37	1.00	1	goblint,theta	4	64
+scheduled	unreach-call	ugemcutter	deagle	-148.29	2.00	2	goblint,theta	8	64
+scheduled	unreach-call	ugemcutter	theta	-175.43	-5.99	-6	dartagnan,iekke	0	64
+scheduled	unreach-call	ugemcutter	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	ugemcutter	iekke	-171.52	-2.00	-2	dartagnan,deagle,theta	0	64
+scheduled	unreach-call	dartagnan	deagle	-158.78	1.00	1	goblint,theta	4	64
+scheduled	unreach-call	dartagnan	theta	-181.09	-5.99	-6	ugemcutter,deagle,iekke	0	64
+scheduled	unreach-call	dartagnan	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	dartagnan	iekke	-174.68	0.00	0	ugemcutter,deagle,theta	0	64
+scheduled	unreach-call	deagle	theta	-160.70	0.00	0	dartagnan,iekke	0	64
+scheduled	unreach-call	deagle	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	deagle	iekke	-162.11	-1.00	-1	ugemcutter,dartagnan,theta	0	64
+scheduled	unreach-call	theta	saf	0.00	0.00	0	{}	0	64
+scheduled	unreach-call	theta	iekke	-192.25	-2.00	-2	ugemcutter,dartagnan,deagle	0	64
+scheduled	unreach-call	saf	iekke	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	goblint	ugemcutter	-19.95	0.00	0	saf	0	64
+scheduled	no-overflow	goblint	dartagnan	-7.39	0.00	0	ugemcutter	0	64
+scheduled	no-overflow	goblint	deagle	-6.97	0.00	0	ugemcutter	0	64
+scheduled	no-overflow	goblint	theta	-9.49	0.00	0	ugemcutter	0	64
+scheduled	no-overflow	goblint	saf	-19.95	0.00	0	ugemcutter	0	64
+scheduled	no-overflow	goblint	iekke	-7.39	0.00	0	ugemcutter	0	64
+scheduled	no-overflow	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ikos-conc	theta	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ikos-conc	saf	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+scheduled	no-overflow	ugemcutter	dartagnan	-185.29	1.05	1	theta,saf,iekke	4	64
+scheduled	no-overflow	ugemcutter	deagle	-183.91	2.09	2	dartagnan,theta	16	64
+scheduled	no-overflow	ugemcutter	theta	-188.69	0.00	0	dartagnan,saf	0	64
+scheduled	no-overflow	ugemcutter	saf	-183.20	-14.65	-14	goblint,dartagnan,theta	0	64
+scheduled	no-overflow	ugemcutter	iekke	-184.68	0.00	0	dartagnan	0	64
+scheduled	no-overflow	dartagnan	deagle	-208.06	2.09	2	ugemcutter,theta,iekke	4	64
+scheduled	no-overflow	dartagnan	theta	-204.30	-2.09	-2	deagle,saf,iekke	0	64
+scheduled	no-overflow	dartagnan	saf	-159.57	2.09	2	ugemcutter,theta	8	64
+scheduled	no-overflow	dartagnan	iekke	-213.54	0.00	0	deagle,theta	0	64
+scheduled	no-overflow	deagle	theta	-196.29	1.05	1	dartagnan,saf	4	64
+scheduled	no-overflow	deagle	saf	-156.80	2.09	2	ugemcutter,theta	8	64
+scheduled	no-overflow	deagle	iekke	-210.42	-3.14	-3	dartagnan	0	64
+scheduled	no-overflow	theta	saf	-168.90	-4.18	-4	ugemcutter,dartagnan	0	64
+scheduled	no-overflow	theta	iekke	-200.03	0.00	0	dartagnan	0	64
+scheduled	no-overflow	saf	iekke	-156.87	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	goblint	ugemcutter	-18.79	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	goblint	dartagnan	-26.05	0.00	0	ugemcutter,theta	0	64
+scheduled	valid-memsafety	goblint	deagle	-22.23	2.29	1	theta,iekke	4	64
+scheduled	valid-memsafety	goblint	theta	-22.81	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	goblint	saf	-0.76	0.00	0	ugemcutter	0	64
+scheduled	valid-memsafety	goblint	iekke	-23.95	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ikos-conc	theta	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ikos-conc	saf	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+scheduled	valid-memsafety	ugemcutter	dartagnan	-28.50	16.04	7	goblint,iekke	24	64
+scheduled	valid-memsafety	ugemcutter	deagle	0.92	71.05	31	goblint,saf	28	64
+scheduled	valid-memsafety	ugemcutter	theta	-61.92	11.46	5	goblint,iekke	16	64
+scheduled	valid-memsafety	ugemcutter	saf	-6.26	-4.58	-2	dartagnan	0	64
+scheduled	valid-memsafety	ugemcutter	iekke	-73.38	0.00	0	dartagnan,theta	0	64
+scheduled	valid-memsafety	dartagnan	deagle	-168.31	-2.29	-1	theta,iekke	0	64
+scheduled	valid-memsafety	dartagnan	theta	-173.09	-2.29	-1	deagle,iekke	0	64
+scheduled	valid-memsafety	dartagnan	saf	-3.97	0.00	0	deagle	0	64
+scheduled	valid-memsafety	dartagnan	iekke	-212.05	-2.29	-1	deagle,theta	0	64
+scheduled	valid-memsafety	deagle	theta	-116.93	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	deagle	saf	-3.97	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	deagle	iekke	-159.34	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	theta	saf	-3.97	0.00	0	dartagnan	0	64
+scheduled	valid-memsafety	theta	iekke	-205.75	0.00	0	ugemcutter,dartagnan,deagle	0	64
+scheduled	valid-memsafety	saf	iekke	-3.97	0.00	0	dartagnan	0	64
+scheduled	category	goblint	ikos-conc	-162.29	-14.94		ugemcutter,dartagnan,deagle,saf,iekke	0	64
+scheduled	category	goblint	ugemcutter	-173.05	-7.24		ikos-conc,dartagnan,theta,saf	0	64
+scheduled	category	goblint	dartagnan	-146.60	0.00		ikos-conc,ugemcutter,theta	0	64
+scheduled	category	goblint	deagle	-176.14	2.29		ikos-conc,theta,iekke	2	64
+scheduled	category	goblint	theta	-161.01	0.00		ikos-conc,ugemcutter,dartagnan	0	64
+scheduled	category	goblint	saf	-116.54	0.00		ikos-conc,ugemcutter	0	64
+scheduled	category	goblint	iekke	-184.85	1.00		ikos-conc,deagle,theta	2	64
+scheduled	category	ikos-conc	ugemcutter	-174.86	-2.49		goblint,deagle,theta,saf	0	64
+scheduled	category	ikos-conc	dartagnan	-133.89	1.24		goblint,deagle,theta,iekke	2	64
+scheduled	category	ikos-conc	deagle	-163.25	0.00		goblint,iekke	0	64
+scheduled	category	ikos-conc	theta	-186.86	-4.98		goblint,ugemcutter,dartagnan,saf	0	64
+scheduled	category	ikos-conc	saf	-116.82	0.00		goblint,ugemcutter,dartagnan,theta	0	64
+scheduled	category	ikos-conc	iekke	-179.17	0.00		goblint,ugemcutter,dartagnan,deagle,theta	0	64
+scheduled	category	ugemcutter	dartagnan	-489.39	15.29		goblint,saf,iekke	18	64
+scheduled	category	ugemcutter	deagle	-463.08	9.17		saf,iekke	26	64
+scheduled	category	ugemcutter	theta	-590.90	1.38		goblint,ikos-conc,saf,iekke	1	64
+scheduled	category	ugemcutter	saf	-283.48	-19.23		goblint,ikos-conc,dartagnan,theta	0	64
+scheduled	category	ugemcutter	iekke	-569.35	-3.04		ikos-conc,dartagnan,deagle,theta	0	64
+scheduled	category	dartagnan	deagle	-666.09	-2.29		ikos-conc,theta,iekke	0	64
+scheduled	category	dartagnan	theta	-697.64	-18.60		ikos-conc,deagle,saf,iekke	0	64
+scheduled	category	dartagnan	saf	-257.38	2.09		ugemcutter,theta,iekke	4	64
+scheduled	category	dartagnan	iekke	-746.26	-3.54		ikos-conc,ugemcutter,deagle,theta,saf	0	64
+scheduled	category	deagle	theta	-614.04	0.00		ugemcutter,dartagnan,iekke	0	64
+scheduled	category	deagle	saf	-271.86	1.05		ugemcutter,theta,iekke	4	64
+scheduled	category	deagle	iekke	-700.92	-5.18		ikos-conc,ugemcutter,dartagnan,theta	0	64
+scheduled	category	theta	saf	-275.79	-4.18		ikos-conc,ugemcutter,dartagnan	0	64
+scheduled	category	theta	iekke	-755.39	-3.24		ikos-conc,ugemcutter,dartagnan,deagle	0	64
+scheduled	category	saf	iekke	-278.87	0.00		ikos-conc,dartagnan	0	64
+oracle	no-data-race	goblint	ikos-conc	-162.22	-14.94	-24	ugemcutter,deagle,theta,saf,iekke	0	64
+oracle	no-data-race	goblint	ugemcutter	-114.65	-1.24	-2	ikos-conc	0	64
+oracle	no-data-race	goblint	dartagnan	-100.78	0.00	0	ikos-conc	0	64
+oracle	no-data-race	goblint	deagle	-136.40	0.00	0	ikos-conc	0	64
+oracle	no-data-race	goblint	theta	-117.16	0.00	0	ikos-conc	0	64
+oracle	no-data-race	goblint	saf	-95.82	0.00	0	ikos-conc	0	64
+oracle	no-data-race	goblint	iekke	-141.79	0.00	0	ikos-conc	0	64
+oracle	no-data-race	ikos-conc	ugemcutter	-175.53	-3.73	-6	goblint,dartagnan,theta	0	64
+oracle	no-data-race	ikos-conc	dartagnan	-133.93	0.00	0	goblint,iekke	0	64
+oracle	no-data-race	ikos-conc	deagle	-163.00	0.00	0	goblint,iekke	0	64
+oracle	no-data-race	ikos-conc	theta	-187.55	-6.22	-10	goblint,ugemcutter,dartagnan,saf	0	64
+oracle	no-data-race	ikos-conc	saf	-116.85	0.00	0	goblint,dartagnan,deagle,theta	0	64
+oracle	no-data-race	ikos-conc	iekke	-179.30	0.00	0	goblint,dartagnan,deagle,theta	0	64
+oracle	no-data-race	ugemcutter	dartagnan	-119.75	0.00	0	ikos-conc,deagle	0	64
+oracle	no-data-race	ugemcutter	deagle	-131.64	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	ugemcutter	theta	-164.29	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	ugemcutter	saf	-94.05	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	ugemcutter	iekke	-139.23	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	dartagnan	deagle	-130.96	0.00	0	goblint,iekke	0	64
+oracle	no-data-race	dartagnan	theta	-138.14	-6.22	-10	goblint,iekke	0	64
+oracle	no-data-race	dartagnan	saf	-93.40	0.00	0	iekke	0	64
+oracle	no-data-race	dartagnan	iekke	-146.89	-1.87	-3	ikos-conc,deagle,theta,saf	0	64
+oracle	no-data-race	deagle	theta	-140.40	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	deagle	saf	-111.19	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	deagle	iekke	-169.12	0.00	0	ikos-conc,dartagnan	0	64
+oracle	no-data-race	theta	saf	-102.90	0.00	0	iekke	0	64
+oracle	no-data-race	theta	iekke	-157.78	-1.87	-3	ikos-conc,dartagnan,saf	0	64
+oracle	no-data-race	saf	iekke	-118.31	0.00	0	ikos-conc,dartagnan,theta	0	64
+oracle	unreach-call	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+oracle	unreach-call	goblint	ugemcutter	-19.71	-5.99	-6	dartagnan,theta	0	64
+oracle	unreach-call	goblint	dartagnan	-12.39	0.00	0	ugemcutter	0	64
+oracle	unreach-call	goblint	deagle	-10.39	0.00	0	ugemcutter	0	64
+oracle	unreach-call	goblint	theta	-11.72	0.00	0	ugemcutter	0	64
+oracle	unreach-call	goblint	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	goblint	iekke	-11.72	0.00	0	ugemcutter	0	64
+oracle	unreach-call	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ikos-conc	theta	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ikos-conc	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ugemcutter	dartagnan	-156.65	0.00	0	goblint,iekke	0	64
+oracle	unreach-call	ugemcutter	deagle	-148.49	0.00	0	dartagnan,theta	0	64
+oracle	unreach-call	ugemcutter	theta	-179.96	-12.99	-13	iekke	0	64
+oracle	unreach-call	ugemcutter	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	ugemcutter	iekke	-170.47	-1.00	-1	dartagnan,theta	0	64
+oracle	unreach-call	dartagnan	deagle	-159.31	0.00	0	theta,iekke	0	64
+oracle	unreach-call	dartagnan	theta	-179.96	-7.99	-8	deagle,iekke	0	64
+oracle	unreach-call	dartagnan	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	dartagnan	iekke	-174.96	0.00	0	ugemcutter,deagle,theta	0	64
+oracle	unreach-call	deagle	theta	-159.81	0.00	0	dartagnan,iekke	0	64
+oracle	unreach-call	deagle	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	deagle	iekke	-162.31	-1.00	-1	dartagnan,theta	0	64
+oracle	unreach-call	theta	saf	0.00	0.00	0	{}	0	64
+oracle	unreach-call	theta	iekke	-191.78	-4.00	-4	ugemcutter,dartagnan,deagle	0	64
+oracle	unreach-call	saf	iekke	0.00	0.00	0	{}	0	64
+oracle	no-overflow	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+oracle	no-overflow	goblint	ugemcutter	-19.95	0.00	0	saf	0	64
+oracle	no-overflow	goblint	dartagnan	-7.39	0.00	0	ugemcutter	0	64
+oracle	no-overflow	goblint	deagle	-6.97	0.00	0	ugemcutter	0	64
+oracle	no-overflow	goblint	theta	-9.49	0.00	0	ugemcutter	0	64
+oracle	no-overflow	goblint	saf	-19.95	0.00	0	ugemcutter	0	64
+oracle	no-overflow	goblint	iekke	-7.39	0.00	0	ugemcutter	0	64
+oracle	no-overflow	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ikos-conc	theta	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ikos-conc	saf	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+oracle	no-overflow	ugemcutter	dartagnan	-184.56	0.00	0	deagle,theta	0	64
+oracle	no-overflow	ugemcutter	deagle	-184.84	0.00	0	dartagnan,theta	0	64
+oracle	no-overflow	ugemcutter	theta	-187.35	-2.09	-2	dartagnan,deagle,saf	0	64
+oracle	no-overflow	ugemcutter	saf	-184.12	-18.83	-18	goblint,theta	0	64
+oracle	no-overflow	ugemcutter	iekke	-183.86	0.00	0	dartagnan,deagle	0	64
+oracle	no-overflow	dartagnan	deagle	-207.85	0.00	0	theta,iekke	0	64
+oracle	no-overflow	dartagnan	theta	-202.17	0.00	0	deagle,saf,iekke	0	64
+oracle	no-overflow	dartagnan	saf	-160.41	-2.09	-2	theta	0	64
+oracle	no-overflow	dartagnan	iekke	-213.68	0.00	0	deagle,theta	0	64
+oracle	no-overflow	deagle	theta	-197.04	0.00	0	dartagnan,saf,iekke	0	64
+oracle	no-overflow	deagle	saf	-156.51	0.00	0	theta	0	64
+oracle	no-overflow	deagle	iekke	-208.20	-1.05	-1	dartagnan,theta	0	64
+oracle	no-overflow	theta	saf	-169.13	-4.18	-4	ugemcutter,dartagnan,deagle,iekke	0	64
+oracle	no-overflow	theta	iekke	-201.47	0.00	0	dartagnan,deagle,saf	0	64
+oracle	no-overflow	saf	iekke	-157.27	0.00	0	theta	0	64
+oracle	valid-memsafety	goblint	ikos-conc	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	goblint	ugemcutter	-18.87	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	goblint	dartagnan	-26.13	0.00	0	ugemcutter,theta	0	64
+oracle	valid-memsafety	goblint	deagle	-22.31	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	goblint	theta	-22.69	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	goblint	saf	-0.76	0.00	0	ugemcutter	0	64
+oracle	valid-memsafety	goblint	iekke	-23.84	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	ikos-conc	ugemcutter	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ikos-conc	dartagnan	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ikos-conc	deagle	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ikos-conc	theta	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ikos-conc	saf	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ikos-conc	iekke	0.00	0.00	0	{}	0	64
+oracle	valid-memsafety	ugemcutter	dartagnan	-43.47	0.00	0	goblint,deagle,theta	0	64
+oracle	valid-memsafety	ugemcutter	deagle	-37.36	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	ugemcutter	theta	-38.51	0.00	0	iekke	0	64
+oracle	valid-memsafety	ugemcutter	saf	-6.26	-4.58	-2	dartagnan	0	64
+oracle	valid-memsafety	ugemcutter	iekke	-45.77	-2.29	-1	dartagnan,theta	0	64
+oracle	valid-memsafety	dartagnan	deagle	-200.48	0.00	0	theta,iekke	0	64
+oracle	valid-memsafety	dartagnan	theta	-189.40	-13.75	-6	deagle,iekke	0	64
+oracle	valid-memsafety	dartagnan	saf	-3.97	0.00	0	deagle	0	64
+oracle	valid-memsafety	dartagnan	iekke	-226.46	-6.88	-3	deagle,theta	0	64
+oracle	valid-memsafety	deagle	theta	-154.26	0.00	0	dartagnan,iekke	0	64
+oracle	valid-memsafety	deagle	saf	-3.97	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	deagle	iekke	-198.19	0.00	0	dartagnan,theta	0	64
+oracle	valid-memsafety	theta	saf	-3.97	0.00	0	dartagnan	0	64
+oracle	valid-memsafety	theta	iekke	-180.23	-4.58	-2	ugemcutter,dartagnan,deagle	0	64
+oracle	valid-memsafety	saf	iekke	-3.97	0.00	0	dartagnan	0	64
+oracle	category	goblint	ikos-conc	-162.22	-14.94		ugemcutter,deagle,theta,saf,iekke	0	64
+oracle	category	goblint	ugemcutter	-173.18	-7.24		ikos-conc,dartagnan,theta,saf	0	64
+oracle	category	goblint	dartagnan	-146.68	0.00		ikos-conc,ugemcutter,theta	0	64
+oracle	category	goblint	deagle	-176.07	0.00		ikos-conc,dartagnan	0	64
+oracle	category	goblint	theta	-161.06	0.00		ikos-conc,ugemcutter,dartagnan	0	64
+oracle	category	goblint	saf	-116.53	0.00		ikos-conc,ugemcutter	0	64
+oracle	category	goblint	iekke	-184.74	0.00		ikos-conc,ugemcutter,dartagnan	0	64
+oracle	category	ikos-conc	ugemcutter	-175.53	-3.73		goblint,dartagnan,theta	0	64
+oracle	category	ikos-conc	dartagnan	-133.93	0.00		goblint,iekke	0	64
+oracle	category	ikos-conc	deagle	-163.00	0.00		goblint,iekke	0	64
+oracle	category	ikos-conc	theta	-187.55	-6.22		goblint,ugemcutter,dartagnan,saf	0	64
+oracle	category	ikos-conc	saf	-116.85	0.00		goblint,dartagnan,deagle,theta	0	64
+oracle	category	ikos-conc	iekke	-179.30	0.00		goblint,dartagnan,deagle,theta	0	64
+oracle	category	ugemcutter	dartagnan	-504.43	0.00		goblint,deagle,iekke	0	64
+oracle	category	ugemcutter	deagle	-502.34	0.00		goblint,dartagnan,theta	0	64
+oracle	category	ugemcutter	theta	-570.10	-15.08		ikos-conc,saf,iekke	0	64
+oracle	category	ugemcutter	saf	-284.44	-23.42		goblint,ikos-conc,theta	0	64
+oracle	category	ugemcutter	iekke	-539.32	-3.29		goblint,dartagnan,theta	0	64
+oracle	category	dartagnan	deagle	-698.61	0.00		theta,iekke	0	64
+oracle	category	dartagnan	theta	-709.67	-27.97		deagle,saf,iekke	0	64
+oracle	category	dartagnan	saf	-257.78	-2.09		theta,iekke	0	64
+oracle	category	dartagnan	iekke	-761.99	-8.74		ikos-conc,ugemcutter,deagle,theta,saf	0	64
+oracle	category	deagle	theta	-651.51	0.00		dartagnan,saf,iekke	0	64
+oracle	category	deagle	saf	-271.67	0.00		ikos-conc,dartagnan,theta	0	64
+oracle	category	deagle	iekke	-737.82	-2.05		ikos-conc,dartagnan,theta	0	64
+oracle	category	theta	saf	-276.00	-4.18		ugemcutter,dartagnan,deagle,iekke	0	64
+oracle	category	theta	iekke	-731.27	-10.45		ugemcutter,dartagnan,deagle,saf	0	64
+oracle	category	saf	iekke	-279.55	0.00		ikos-conc,dartagnan,theta	0	64

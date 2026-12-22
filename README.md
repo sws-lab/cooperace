@@ -36,6 +36,8 @@ as the `dev` dependency group. The project is not installed as a package; the la
   the schedule (tool order, CPU caps, accepted verdicts) with the highest score under the model, by branch and bound.
 - [`simulator/`](simulator/README.md): the model's execution of a conf on the per-task results of a pre-run. The
   optimizer takes the property list, the task universe and the guards from it.
+- [`paper/`](paper/README.md): the data and scripts behind the numbers, the table and the figure of the SV-COMP 2027
+  competition paper, and additional details to it.
 - [`derivations/svcomp27/`](derivations/svcomp27/README.md): how the optimizer computes the submitted conf
   `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json`, with the command that reproduces it byte for byte from the pre-run
   table.

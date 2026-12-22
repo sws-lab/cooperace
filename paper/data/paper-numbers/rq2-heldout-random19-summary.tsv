@@ -1,0 +1,4 @@
+statistic	no-data-race	unreach-call	no-overflow	valid-memsafety	category	gap_category	wrong
+mean	1209.26	813.14	1139.95	872.36	4034.7	116.93	1.0
+min	1207.39	808.14	1131.94	864.11	4025.44	126.19	1.0
+max	1209.88	816.14	1145.54	877.86	4046.28	105.35	1.0

@@ -1,0 +1,11 @@
+quantity	no-data-race	unreach-call	no-overflow	valid-memsafety	category	wrong	seconds
+val_F(sigma0)	1211.12	811.14	1139.27	944.33	4105.86	0	
+val_F(opt(F))	1213.61	823.13	1147.64	967.25	4151.63	0	
+val_D(opt(D)) fitted, D, 3,099 cells	1334.26	865.37	1228.7	913.32	4341.65		2.1
+val_F(opt(D)), D, 3,099 cells	1210.5	813.14	1139.27	948.92	4111.82	0	
+val_F(opt(F)) - val_F(opt(D)), D, 3,099 cells	3.11	9.99	8.37	18.34	39.81		
+val_F(opt(D)) - val_F(sigma0), D, 3,099 cells	-0.62	2.0	0.0	4.58	5.96		
+val_D(opt(D)) fitted, D, the 2,833 counted cells	1212.36	836.11	1182.16	953.5	4184.14		2.4
+val_F(opt(D)), D, the 2,833 counted cells	1211.12	817.13	1139.27	944.33	4111.86	0	
+val_F(opt(F)) - val_F(opt(D)), D, the 2,833 counted cells	2.49	5.99	8.37	22.92	39.77		
+val_F(opt(D)) - val_F(sigma0), D, the 2,833 counted cells	0.0	5.99	0.0	0.0	5.99		

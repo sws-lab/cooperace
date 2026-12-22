@@ -1,0 +1,4 @@
+quantity	no-data-race	unreach-call	no-overflow	valid-memsafety	category
+valF_sigma0	1211.12	811.14	1139.27	944.33	4105.86
+valF_opt	1213.61	823.13	1147.64	967.25	4151.63
+hindsight_gap	2.49	11.99	8.37	22.92	45.77

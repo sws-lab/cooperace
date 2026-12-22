@@ -1,0 +1,23 @@
+protocol	unit	schedule	prop	task	tool	answer	points
+prov	3	dartagnan 415, goblint 15 true, ugemcutter 275, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+group	purpose-written	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(0, 1)	dartagnan 515, goblint 15 true, ugemcutter 240, iekke 15, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(1, 2)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(2, 3)	dartagnan 325, goblint 15 true, ugemcutter 275, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(3, 4)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(4, 2)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(5, 3)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(6, 2)	dartagnan 415, goblint 15 true, ugemcutter 275, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(7, 2)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(8, 2)	dartagnan 325, goblint 15 true, ugemcutter 275, iekke 15, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(9, 4)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(10, 3)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(11, 2)	dartagnan 415, goblint 15 true, ugemcutter 275, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(12, 4)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(13, 4)	dartagnan 515, goblint 15 true, ugemcutter 155, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(14, 0)	dartagnan 515, goblint 15 true, ugemcutter 240, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(15, 0)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(16, 1)	dartagnan 415, goblint 15 true, ugemcutter 275, iekke 15, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(17, 2)	dartagnan 415, goblint 15 true, ugemcutter 275, iekke 15, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(18, 3)	dartagnan 515, goblint 15 true, ugemcutter 275, theta 40, iekke 15	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0
+rand	(19, 4)	dartagnan 415, goblint 15 true, ugemcutter 275, iekke 15, theta 40	valid-memsafety	c/pthread-join-result/dangling-local.yml	dartagnan	true	-32.0

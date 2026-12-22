@@ -1,0 +1,6 @@
+protocol	statistic	no-data-race	unreach-call	no-overflow	valid-memsafety	category	gap_category	wrong
+provenance folds (5)		1203.65	816.14	1115.21	845.77	3980.77	170.86	1.0
+one group out (19)		1203.65	815.14	1132.99	841.19	3992.97	158.66	1.0
+random folds (5), 20 seeds	mean	1209.07	813.69	1140.1	872.82	4035.68	115.95	1.0
+random folds (5), 20 seeds	min	1206.14	810.14	1132.99	864.11	4029.87	121.76	1.0
+random folds (5), 20 seeds	max	1211.12	818.13	1145.54	882.45	4050.96	100.67	1.0
