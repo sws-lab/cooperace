@@ -1,4 +1,4 @@
-"""Exact first-verdict conf for CoOpeRace from a ledger table export (see README.md).
+"""Exact first-verdict conf for CoOpeRace from a table of pre-run results (see README.md).
 
     python -I optimize.py --table DIR --out DIR [--tools ...] [--slack 1.3] [--pessimistic-memory]
         [--robust 1.0,1.3,1.3p] [--trust S|P] [--guards on|off] [--lint-gate on|off] [--decisions FILE]
@@ -6,8 +6,8 @@
         [--time-limit 600] [--min-cap 15] [--tie-caps low|high] [--props p,...] [--name id=Display]
         [--cooperace WORKTREE] [--freeze TSV | --count-also-excluded-tasks] [--svb DIR] [--provenance TSV] [--allow-partial] [--engine core|fast]
 
-Writes conf.json, conf.oldformat.json, per-task.tsv, justify.tsv and summary.json as the earlier derivation script did, and in
-summary.json per property the certificate: optimum, proven upper bound, whether the search was exhaustive.
+Writes conf.json, conf.oldformat.json (the same schedule in the bracket mode), per-task.tsv, justify.tsv and
+summary.json, which has per property the certificate: optimum, proven upper bound, whether the search was exhaustive.
 """
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def main(argv=None):
     ap.add_argument("--min-cap", type=float, default=15.0); ap.add_argument("--tie-caps", default="low", choices=["low", "high"])
     ap.add_argument("--props", default=""); ap.add_argument("--name", action="append", default=[])
     ap.add_argument("--cooperace", default=str(Bd.COOPERACE),
-                    help="commit of this repository (e.g. 3600ddb, the submitted version) or a directory "
+                    help="commit of this repository (e.g. the tag svcomp27, the submitted version) or a directory "
                          "with src/cooperace/components.py and conf/witnesses.json (default: this checkout)")
     Bd.add_freeze_args(ap); Bd.add_data_args(ap)
     ap.add_argument("--svb", default=str(Bd.SVB)); ap.add_argument("--provenance", default=str(Bd.PROV))

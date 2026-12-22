@@ -1,7 +1,7 @@
-"""First-verdict conf derivation for CoOpeRace: data, model, search, output. Written for the earlier derivation
-scripts; the optimizer (build.py) imports it for the data layer, the time model and the conf output.
+"""First-verdict conf derivation for CoOpeRace: data, model, search, output. The optimizer (build.py) imports it for
+the data layer, the time model and the conf output.
 
-Model (the rule of 16 November 2026): per property, a sequence of tools, each with a CPU cap (one tool per
+Model: per property, a sequence of tools, each with a CPU cap (one tool per
 phase), and one set of accepted entries tool:verdict. The first accepted definite verdict ends the run and is
 delivered with the deciding tool's own witness. A verdict that is not accepted ends that tool and the schedule
 goes on. A cap or the budget (870 s) gives nothing. Score of a delivered verdict = the deciding tool's own
@@ -94,7 +94,7 @@ def calls(svb, tasks, funcs) -> dict:
 
 
 def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) -> dict:
-    """{prop: Prop} (optconf data layout) for the tools, with guards, OOM mask and lint outcome.
+    """{prop: Prop} for the tools, with guards, OOM mask and lint outcome.
     guards: {prop: {"Display" or "Display:verdict": [functions]}} or None."""
     allconc = Path(table) / "allconc.parquet"
     P = load(list(tools), allconc=allconc, freeze=freeze)
@@ -131,10 +131,10 @@ def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) 
 
 # ------------------------------------------------------------------ model
 class Additive:
-    """Optional additive time model (measured on the final run of 21 Nov 2026), in place of 1 s + slack x cpu.
+    """Optional additive time model (measured on the SV-COMP 2027 final run), in place of 1 s + slack x cpu.
     A component's time is its own pre-run CPU (factor 1, no per-component second). The run pays c0 at its start
     (CoOpeRace's own CPU), a component stopped at its cap costs cap + overrun[tool], and the ULTIMATE version probe
-    costs `probe` at the start (probe_at="start", the shipped 3600ddb; then c0 should already contain it) or when
+    costs `probe` at the start (probe_at="start", the submitted version; then c0 should already contain it) or when
     `probe_tool` starts (probe_at="gemcutter", a version that builds GemCutter's command lazily). Caps are compared
     with the component's own CPU; c0, overruns and the probe count only against the budget B."""
 
@@ -162,7 +162,7 @@ class Additive:
         return f"Additive({self.label()})"
 
 
-# medians of cpu - cap at a cap stop in the final run (time-model/decomp/out/overrun.tsv)
+# medians of cpu - cap at a cap stop in the SV-COMP 2027 final run
 OVERRUN_FINAL = {"goblint": 0.63, "iekke": 0.58, "deagle": 0.60, "dartagnan": 0.31, "ugemcutter": 0.89,
                  "saf": 0.77, "theta": 1.14}
 
@@ -326,8 +326,8 @@ def set_cap(conf, prop, name, cap):
 
 
 def old_format(conf):
-    """The first-verdict conf in the format of the current loader: one bracket per tool in run order, no witness
-    from another tool. simulate.py on it gives the first-verdict model's numbers when no gate is used."""
+    """The first-verdict conf in the bracket mode: one bracket per tool in run order, no witness from another tool.
+    simulate.py on it gives the first-verdict model's numbers when no gate is used."""
     c = json.loads(json.dumps(conf))
     for st in c["properties"].values():
         ents = st["answers"][0]; st.pop("firstVerdict")

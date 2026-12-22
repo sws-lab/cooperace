@@ -1,12 +1,12 @@
 """Simulate a CoOpeRace conf on the per-task results of the SV-COMP 2027 pre-run.
 
-    python simulate.py CONF.json PRERUN_DIR [--svb SV_BENCHMARKS] [--out per-task.tsv] [--legacy]
+    python simulate.py CONF.json PRERUN_DIR [--svb SV_BENCHMARKS] [--out per-task.tsv]
 
 CONF.json is a CoOpeRace conf in the format of conf/svcomp27.json (tool display names,
 phases, cpuTimeLimits, memoryLimits, runCpuTimeBudget, answers, witnesses, ignoreIfCalls).
-PRERUN_DIR holds table/verified.parquet (the pre-run table export); a parquet file also works.
+PRERUN_DIR holds table/verified.parquet (one row per tool and task with the columns COLS); a parquet file also works.
 
-Model (the approximations of an earlier pre-run prediction script, not part of this repository, kept):
+Model:
 * A component's answer, post-validation score, witness and CPU time are those of its own
   pre-run entry (same version, options, witness and validators as inside CoOpeRace).
 * CPU time is the run's total over all processes; the k tools running in a phase consume it
@@ -24,7 +24,6 @@ Model (the approximations of an earlier pre-run prediction script, not part of t
   supply a witness that comes earlier. The predicted score is the supplier's pre-run score; where
   the witness table gives no witness (no-data-race and valid-memsafety `true`) the deciding tool's.
   A required witness that no tool supplies prints `unknown` (0).
-  `--legacy` reproduces that earlier script: no rule 3, supplier only among the deciding bracket.
 * ignoreIfCalls: applied only with --svb (sv-benchmarks checkout; the task's input file is
   grepped with CoOpeRace's own call regex). Without --svb the guards are not applied (noted).
 * memoryLimits: not modelled unless --run-memory-gb X: then a tool whose pre-run peak memory
@@ -210,7 +209,7 @@ def mem_limit_bytes(v, run_mem_bytes):
     return float(v)
 
 
-def run_task(st: dict, prop: str, rec: dict, *, legacy=False, budget=None, run_limit=RUN_LIMIT, run_mem_gb=None):
+def run_task(st: dict, prop: str, rec: dict, *, budget=None, run_limit=RUN_LIMIT, run_mem_gb=None):
     """Simulate one CoOpeRace run. rec: {tool: (answer, score, cpu, wit_ok, mem)}.
     Returns a dict: answer, bracket, deciders, supplier, score, cputime, end."""
     phases = st["phases"]
@@ -258,12 +257,6 @@ def run_task(st: dict, prop: str, rec: dict, *, legacy=False, budget=None, run_l
 
     def supplier(dec):
         v, bi, got = dec
-        if legacy:
-            agreeing = [t for t, _ in got]
-            for w in st["witnesses"]:
-                if w in agreeing:
-                    return w
-            return sorted(agreeing)[0]
         for t in order(dec):
             if (t, v) in has_entry and finished.get(t) == v and rec.get(t, (None, 0, 0, False))[3]:
                 return t
@@ -271,7 +264,7 @@ def run_task(st: dict, prop: str, rec: dict, *, legacy=False, budget=None, run_l
 
     def kept(dec):
         """rule 3: tools that could still supply a witness that comes before the current one."""
-        if legacy or WITNESS[(prop, dec[0])] is None:
+        if WITNESS[(prop, dec[0])] is None:
             return set()
         cur = supplier(dec)
         o = order(dec)
@@ -344,7 +337,7 @@ def run_task(st: dict, prop: str, rec: dict, *, legacy=False, budget=None, run_l
 
 
 # ------------------------------------------------------------------ whole conf
-def simulate(conf: dict, d: pd.DataFrame, *, legacy=False, svb=None, budget=None, run_limit=RUN_LIMIT,
+def simulate(conf: dict, d: pd.DataFrame, *, svb=None, budget=None, run_limit=RUN_LIMIT,
              run_mem_gb=None, tasks=None, props=None, universe=None) -> pd.DataFrame:
     """Per-task predictions for every property of `conf` (dict prop -> parsed strategy).
     `universe` ({prop: {task: expected}}) restricts/extends the tasks to that set; column
@@ -373,7 +366,7 @@ def simulate(conf: dict, d: pd.DataFrame, *, legacy=False, svb=None, budget=None
             if st is None:
                 r = dict(answer="unknown", bracket=None, deciders="", supplier="", score=0.0, cputime=0.0, end="all-ignored")
             else:
-                r = run_task(st, prop, rec[task], legacy=legacy, budget=budget, run_limit=run_limit, run_mem_gb=run_mem_gb)
+                r = run_task(st, prop, rec[task], budget=budget, run_limit=run_limit, run_mem_gb=run_mem_gb)
             e = exp[task]
             if r["answer"] in ("true", "false"):
                 ok = e.startswith(r["answer"])
@@ -452,9 +445,8 @@ def fmt_summary(name: str, s: dict) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("conf")
-    ap.add_argument("prerun", help="pre-run table export dir (with table/verified.parquet) or a verified.parquet")
+    ap.add_argument("prerun", help="directory with table/verified.parquet, or a parquet file with the columns COLS")
     ap.add_argument("--svb", help="sv-benchmarks checkout for ignoreIfCalls")
-    ap.add_argument("--legacy", action="store_true", help="the earlier prediction script's semantics (no rule 3, deciding-bracket witness)")
     ap.add_argument("--budget", type=float, help="override runCpuTimeBudget (0: none)")
     ap.add_argument("--run-memory-gb", type=float, help="model memoryLimits against this run memory limit")
     ap.add_argument("--tasks", help="task universe, e.g. the final-run freeze (TSV: property, task, expected_verdict)")
@@ -462,7 +454,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     d = load_table(a.prerun)
     U = load_universe(a.tasks) if a.tasks else None
-    P = simulate(load_conf(a.conf), d, legacy=a.legacy, svb=a.svb, budget=a.budget, run_mem_gb=a.run_memory_gb, universe=U)
+    P = simulate(load_conf(a.conf), d, svb=a.svb, budget=a.budget, run_mem_gb=a.run_memory_gb, universe=U)
     if a.out:
         P.to_csv(a.out, sep="\t", index=False)
     s = summarize(P, {p: len(U[p]) for p in PROPS} if U else task_counts(d))

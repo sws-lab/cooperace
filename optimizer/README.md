@@ -20,13 +20,12 @@ names; the scripts put this directory and `../simulator` on `sys.path` themselve
 
 ## Inputs
 
-Data stays outside the repository and is named by environment variables:
+Data other than the task lists is outside the repository and named by environment variables:
 
 | Variable | What |
 |---|---|
-| `COOPERACE_DATA` | the authors' data tree with the tables in dated folders, which is not published (the defaults of `data.py`; the fixed confs of `../derivations/svcomp27/cands.py report`); the derivation does not read it |
-| `COOPERACE_FREEZE_FULL` | the whole freeze task list (`freeze-tasks.tsv`, 3,152 cells) |
-| `COOPERACE_FREEZE_REDUCED` | the reduced list (`../derivations/svcomp27/freeze-minus-open-mrs.tsv`) |
+| `COOPERACE_FREEZE_FULL` | the whole freeze task list (default: `../derivations/svcomp27/freeze-tasks.tsv`, 3,152 cells) |
+| `COOPERACE_FREEZE_REDUCED` | the reduced list (default: `../derivations/svcomp27/freeze-minus-open-mrs.tsv`, 3,099 cells) |
 | `COOPERACE_SVB` | an sv-benchmarks checkout (the guards read the task sources) |
 | `COOPERACE_PROVENANCE` | `directories.tsv`, provenance groups for the folds |
 | `COOPERACE_SRC` | CoOpeRace's `src/` and `conf/` the model reads (default: this repository); `--cooperace REV` reads them from a commit instead, such as the tag `svcomp27` |
@@ -34,7 +33,8 @@ Data stays outside the repository and is named by environment variables:
 | `COOPERACE_FMTOOLS` | fm-tools `data/` (`pool.py`, `portfolio_check.py`) |
 | `COOPERACE_LEDGER_BASE` | the directory a table's relative ledger root (Parquet metadata `minisv_ledger_root`) is relative to |
 
-An unset variable gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in the message.
+An unset variable without a default gives a path `unset-VARIABLE/...`, so a read fails with the variable's name in
+the message.
 
 Every command prints what the table is (`build.table_info`: phase, limits, exclusion, cells, manifest) and refuses a
 task list or time model that does not go with it: a final table with the pre-run task lists or under the pre-run

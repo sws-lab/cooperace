@@ -1,5 +1,5 @@
 {
- "_comment": "decisions-2026-11-16.json with no excluded entries: Dartagnan in valid-memsafety and sv-sanitizers in no-overflow re-admitted, as in the earlier candidate conf fv-readmit. Guards unchanged.",
+ "_comment": "The guards of decisions-2026-11-16.json and no excluded entries: Dartagnan in valid-memsafety and sv-sanitizers in no-overflow are re-admitted.",
  "guards": {
   "no-data-race": {
    "Dartagnan": [

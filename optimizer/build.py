@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]               # the repository
-DERIVE = ROOT / "derivations/svcomp27"                   # the decisions files
+DERIVE = ROOT / "derivations/svcomp27"                   # the decisions files and the task lists
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fvlib as L  # noqa: E402  (also puts simulator/ on the path)
 from data import FALSE, NONE, TRUE, VNAME  # noqa: E402
@@ -33,10 +33,9 @@ def private_path(var, name):
     return Path(v) if v else Path(f"unset-{var}") / name
 
 
-DATA = private_path("COOPERACE_DATA", "")                                            # tables and results, dated folders
-FREEZE_FULL = private_path("COOPERACE_FREEZE_FULL", "freeze-tasks.tsv")                # the whole freeze, 3,152 cells
-FREEZE_REDUCED = private_path("COOPERACE_FREEZE_REDUCED", "freeze-minus-open-mrs.tsv")  # without 53 excluded cells
-FREEZE = FREEZE_REDUCED   # default for a pre-run table, as the ledger's: the 53 cells of the tasks of !1847, !1855 and !1865 (merged since) are excluded
+FREEZE_FULL = Path(os.environ.get("COOPERACE_FREEZE_FULL") or DERIVE / "freeze-tasks.tsv")    # the whole freeze, 3,152 cells
+FREEZE_REDUCED = Path(os.environ.get("COOPERACE_FREEZE_REDUCED") or DERIVE / "freeze-minus-open-mrs.tsv")   # without 53 cells
+FREEZE = FREEZE_REDUCED   # default for a pre-run table: without the 53 cells of the tasks that sv-benchmarks !1847, !1855 and !1865 changed
 PRERUN_LISTS = (FREEZE_FULL, FREEZE_REDUCED)
 EXCLUSION_KEY = b"minisv_ledger_exclusion"   # Parquet metadata of ledger exports since 18 November
 SVB = private_path("COOPERACE_SVB", "sv-benchmarks")
@@ -47,7 +46,7 @@ TOOLS = ["goblint", "sv-sanitizers", "ikos-conc", "ugemcutter", "dartagnan", "de
 from impl import (COOPERACE, IMPL_CACHE, IMPL_REPO, IMPL_REV, cooperace_dir, impl_ident, impl_tree,  # noqa: E402,F401
                   sha256_file)
 
-# The final model (fvlib.Additive, measured on the final run of 21 November): own CPU time (factor 1), CoOpeRace's
+# The final model (fvlib.Additive, measured on the SV-COMP 2027 final run): own CPU time (factor 1), CoOpeRace's
 # 10 s at the run start, the measured overrun at a cap stop. parse_models("final") selects it.
 ADD_FINAL = L.Additive(c0=10.0, overrun=L.OVERRUN_FINAL, label="final: cpu + 10 s + overrun")
 
@@ -93,7 +92,7 @@ def table_info(table) -> TableInfo:
         man = json.loads(g(b"minisv_ledger_manifest"))
         msha = g(b"minisv_ledger_manifest_sha256") or hashlib.sha256(meta[b"minisv_ledger_manifest"]).hexdigest()
     names = pq.read_schema(table / "allconc.parquet").names
-    cols = [c for c in LIMIT_COLUMNS if c in names]       # exports since 12 December carry the run limits per row
+    cols = [c for c in LIMIT_COLUMNS if c in names]       # the run limits, if the table has them per row
     df = pd.read_parquet(table / "allconc.parquet", columns=["subcat", "task"] + cols)
     df = df[df.subcat.isin(L.PROPS.values())]
     cells = int(df[["subcat", "task"]].drop_duplicates().shape[0])
@@ -458,7 +457,7 @@ class Data:
                              extra_caps=extra_caps or {}, **kw)
 
     def folds(self, provenance=PROV):
-        """The 5 provenance folds of the earlier derivation script's --folds: {prop: group per task}, [set of groups] x 5."""
+        """The 5 provenance folds: {prop: group per task}, [set of groups] x 5."""
         pv = pd.read_csv(provenance, sep="\t", dtype=str); gmap = dict(zip(pv.directory, pv.provenance_group))
         G = {p: np.array([gmap.get(t.split("/")[1], "?") for t in d.tasks]) for p, d in self.P.items()}
         cnt = pd.Series(np.concatenate(list(G.values()))).value_counts()

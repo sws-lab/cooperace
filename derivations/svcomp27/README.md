@@ -3,14 +3,14 @@
 These scripts compute CoOpeRace's SV-COMP 2027 configuration `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json` from
 the pre-run results, with the optimizer in `../../optimizer`.
 
-- `cands.py`: the model, objective and gate on a table; `cands.py optimum` fits the exact optimum on the whole table
-  and on its five provenance folds (`fits.json`, with certificates).
+- `cands.py`: the model, objective and gate; `cands.py optimum` fits the exact optimum on the whole table, and again
+  without each of its five provenance folds (`fits.json`, with certificates).
 - `gridopt.py`: `cands.py optimum` with every candidate cap on a grid of `GRID` seconds (5 for the conf).
 - `score.py`: scores optimum directories and writes their build confs (`svcomp27-opt-<name>.json`).
 - `decisions-readmit.json`: the verdict decisions of the conf (`--decisions readmit`).
-- `freeze-minus-open-mrs.tsv`: the reduced task list, the freeze without the 53 cells of the tasks that the
-  sv-benchmarks merge requests !1847, !1855 and !1865 change (3,099 cells); the primary task list of `cands.py`.
-- `freeze-tasks.tsv`: the whole freeze task list of 8 November 2026 (3,152 cells).
+- `freeze-minus-open-mrs.tsv`: the task list of the fit, the freeze without the 53 cells of the tasks that the
+  sv-benchmarks merge requests !1847, !1855 and !1865 change (3,099 cells).
+- `freeze-tasks.tsv`: the task list of the whole freeze (3,152 cells).
 - `decisions-2026-11-16.json`: another set of decisions, the optimizer's default (`build.DECISIONS`) and
   `--decisions dec16`; the conf does not use it.
 
@@ -33,23 +33,33 @@ notes give the sha256 of every file: `svcomp27-inputs.tar.gz` (13,616,893 bytes)
   folds, whose held-out scores are in `fits.json`; the conf does not depend on it.
 
 sv-benchmarks at its tag `svcomp27-freeze` (<https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks>): the guards
-read the task sources for the functions they call.
+read the task sources for the functions they call. The 40 directories of the task list suffice, about 100 MB.
 
 ## Command
 
-The command needs Python 3.10 or later with numpy, pandas, pyarrow and PyYAML. Put `svcomp27-inputs.tar.gz` into
-`derivations/svcomp27/inputs/`, check its sha256 against the release notes, then:
+The command needs Python 3.10 or later with numpy, pandas, pyarrow and PyYAML. The inputs, once:
 
     cd derivations/svcomp27
-    (cd inputs && tar -xzf svcomp27-inputs.tar.gz)
-    mkdir -p OUT
+    python3 -m venv .venv && .venv/bin/pip install numpy pandas pyarrow PyYAML
+    mkdir -p inputs OUT && cd inputs
+    curl -LO https://github.com/sws-lab/cooperace/releases/download/svcomp27/svcomp27-inputs.tar.gz
+    sha256sum svcomp27-inputs.tar.gz      # compare with the release notes
+    tar -xzf svcomp27-inputs.tar.gz
+    git clone --depth 1 --branch svcomp27-freeze --filter=blob:none --sparse \
+        https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks.git
+    tail -n +2 ../freeze-minus-open-mrs.tsv | cut -f2 | cut -d/ -f1,2 | sort -u | \
+        git -C sv-benchmarks sparse-checkout set --stdin
+    cd ..
+
+Then, in `derivations/svcomp27`:
+
     export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 GRID=5 \
-           COOPERACE_FREEZE_FULL=$PWD/freeze-tasks.tsv COOPERACE_FREEZE_REDUCED=$PWD/freeze-minus-open-mrs.tsv \
-           COOPERACE_SVB=/path/to/sv-benchmarks COOPERACE_PROVENANCE=$PWD/inputs/directories.tsv
+           COOPERACE_SVB=$PWD/inputs/sv-benchmarks COOPERACE_PROVENANCE=$PWD/inputs/directories.tsv
     TABLE=$PWD/inputs/tables-1205-noesbmc
-    python -I gridopt.py optimum g5 --tools goblint,ikos-conc,ugemcutter,dartagnan,deagle,theta,saf,iekke \
+    .venv/bin/python -I gridopt.py optimum g5 \
+        --tools goblint,ikos-conc,ugemcutter,dartagnan,deagle,theta,saf,iekke \
         --decisions readmit --table $TABLE --out OUT/g5
-    python -I score.py $TABLE OUT OUT/g5
+    .venv/bin/python -I score.py $TABLE OUT OUT/g5
     sha256sum OUT/svcomp27-opt-g5.json
 
 The output directory must be named `g5`: `score.py` names the conf after it. Expected:

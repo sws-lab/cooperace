@@ -12,7 +12,7 @@ from pathlib import Path
 # guards use; conf/witnesses.json: the WitnessLint gate; src/ also holds the loader the tests run), from this
 # checkout or from a named commit of this repository, cached in a temporary directory by the full commit id.
 IMPL_REPO = Path(__file__).resolve().parents[1]   # the repository
-IMPL_REV = "3600ddb"                    # the submitted version
+IMPL_REV = "svcomp27"                   # the submitted version (a tag)
 IMPL_CACHE = Path(os.environ.get("COOPERACE_IMPL_CACHE") or Path(tempfile.gettempdir()) / "cooperace-impl-cache")
 COOPERACE = Path(os.environ.get("COOPERACE_SRC") or IMPL_REPO)   # --cooperace: a directory with src/ and conf/
                                         # (default: this checkout) or a commit of IMPL_REPO, e.g. IMPL_REV

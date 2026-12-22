@@ -1,6 +1,6 @@
-"""cands.py optimum with every candidate cap on a grid of GRID seconds (2026-11-19).
+"""cands.py optimum with every candidate cap on a grid of GRID seconds.
 
-    GRID=10 python -I gridopt.py optimum NAME --tools ... --decisions ... --table T --freeze F --out DIR
+    GRID=5 python -I gridopt.py optimum NAME --tools ... --decisions ... --table T --out DIR
 
 Replaces core._cap_of_ticks, through which every candidate cap passes (also caps_expressible and the fast
 engine): an answer time t becomes the least multiple of GRID that is >= max(15, ceil(t)), or uncapped at the

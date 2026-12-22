@@ -1,5 +1,4 @@
-"""Outputs in the format of the earlier derivation script: per-task.tsv, justify.tsv and the summary fields.
-The row layouts are copied from that script, which could not be imported."""
+"""The outputs of a fit: the rows of per-task.tsv and justify.tsv and the scores of summary.json."""
 from __future__ import annotations
 
 import numpy as np
@@ -29,7 +28,7 @@ def wrong(D, sched, model=Bd.Model(1.0)):
 
 
 def scores(D, sched):
-    """Normalized scores of the summary, as the earlier derivation script wrote it."""
+    """Normalized scores of the summary."""
     s = {}
     for x in (1.0, 1.3, 1.5):
         r = score(D, sched, Bd.Model(x)); s[f"slack{x}"] = dict(norm=norm(D, r), raw=r)
@@ -40,7 +39,7 @@ def scores(D, sched):
 
 
 def tables(D, sched, gate=False):
-    """(per-task rows, justify rows, hidden-by-order list) as the earlier derivation script wrote them."""
+    """(per-task rows, justify rows, hidden-by-order list)."""
     rows, J, hidden = [], [], []
     for p, d in D.P.items():
         A, E = D.times(p, Bd.Model(1.0))
