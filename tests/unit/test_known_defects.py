@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Tests for defects of CoOpeRace found in review (D1 and D4 of the review's
-table), each stating the behaviour the fixed code has. D1 is checked here on
-components.ComponentRunner.run_step, which runs one component."""
+"""Tests for former defects of CoOpeRace, each stating the behaviour the fixed
+code has: a percentage limit without a cgroup limit, and a component run that
+raises (components.ComponentRunner.run_step, which runs one component)."""
 import pytest
 
 from src.cooperace import components
@@ -12,7 +12,7 @@ from src.cooperace.config import Step
 from src.cooperace.strategy import NO_OUTCOME, StopSignal
 
 
-def test_D4_a_percentage_limit_without_a_cgroup_limit_says_that_no_limit_applies(
+def test_a_percentage_limit_without_a_cgroup_limit_says_that_no_limit_applies(
         monkeypatch, capsys):
     """Expected: announce_limits prints a line starting with "Memory limit
     of Goblint: none" naming the percentage, and returns no limit."""
@@ -23,7 +23,7 @@ def test_D4_a_percentage_limit_without_a_cgroup_limit_says_that_no_limit_applies
     assert lines == ['Memory limit of Goblint: none (no cgroup memory limit found for "70%")']
 
 
-def test_D1_a_failing_step_prints_its_block_with_an_error_status(make_runner, group, capsys):
+def test_a_failing_step_prints_its_block_with_an_error_status(make_runner, group, capsys):
     """A step whose run_component raises prints the component's block in the usual
     protocol, with the exception in the status, gives no verdict, and its
     traceback goes to stderr."""
@@ -48,7 +48,7 @@ def test_D1_a_failing_step_prints_its_block_with_an_error_status(make_runner, gr
     assert "RuntimeError: Could not find executable" in captured.err
 
 
-def test_D1_a_stop_signal_in_a_step_propagates(make_runner, group):
+def test_a_stop_signal_in_a_step_propagates(make_runner, group):
     runner = make_runner()
 
     def run_component(actor, step, group):

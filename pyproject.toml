@@ -40,8 +40,7 @@ markers = ["slow: a randomized cross-check over many seeds or scenarios, not run
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-# The simulator, the optimizer and the derivation scripts are kept as they
-# were at the SV-COMP 2027 submission; they are brought under these rules later.
+# The simulator, the optimizer and the derivation scripts are not held to these rules.
 extend-exclude = ["simulator", "optimizer", "derivations"]
 
 [tool.ruff.lint]

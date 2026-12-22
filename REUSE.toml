@@ -216,9 +216,8 @@ path = "svcomp2025_results/*.bz2"
 SPDX-FileCopyrightText = "SV-COMP 2025 organizers and participants"
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# The scripts behind the submitted conf and their checks, imported as they were
-# at the SV-COMP 2027 submission without headers: the simulator, the exact
-# optimizer and the derivation of conf/svcomp27.json.
+# The scripts behind the submitted conf and their checks, which have no headers:
+# the simulator, the exact optimizer and the derivation of conf/svcomp27.json.
 [[annotations]]
 path = ["simulator/**", "optimizer/**", "derivations/**"]
 SPDX-FileCopyrightText = "2024-2026 University of Tartu"

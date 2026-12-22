@@ -7,9 +7,8 @@
 # scripts/sv-comp/required-packages.py adds these to the components'
 # required_ubuntu_packages. One package per line, then '#' and the reason.
 #
-# Checked on 2026-10-20 in docker.io/ubuntu:26.04 (image created 2026-10-06,
-# x86-64, on the machine goblint) with only these two packages installed by
-# `apt-get install --no-install-recommends`: `./cooperace --version` and
+# Checked in docker.io/ubuntu:26.04 (x86-64) with only these two packages
+# installed by `apt-get install --no-install-recommends`: `./cooperace --version` and
 # `--help` run in the unpacked archive files, every module of src/cooperace,
 # the tool-info module of every component in its registry and BenchExec's
 # runexecutor, containerexecutor, container, model and seccomp modules import

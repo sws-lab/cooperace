@@ -140,12 +140,10 @@ TOOL_DIRS = {
 # 2.2, or a correctness witness in format 2.1 or higher, in witness.yml).  Its
 # validators and linter are the versions of the tracks "Validation of
 # Violation Witnesses v2" and "Validation of Correctness Witnesses v2" in
-# fm-tools (ULTIMATE Automizer !1172, Theta !1196, ConcurrentWitness2Test
-# !1198 and WitnessLint !1173, open on 2026-10-17; ULTIMATE GemCutter
-# svcomp27-correctness), with the `benchexec_toolinfo_options` of those
-# versions.  graphml-1.0 is what SV-COMP 2026 validated, with the options of
-# the validators' bench-defs definitions `*-validate-violation-witnesses-v1.xml`
-# at tag svcomp26.
+# fm-tools, with the `benchexec_toolinfo_options` of those versions
+# (scripts/download-validators.py names them).  graphml-1.0 is what SV-COMP
+# 2026 validated, with the options of the validators' bench-defs definitions
+# `*-validate-violation-witnesses-v1.xml` at tag svcomp26.
 def graphml_producer(witness):
     """The `producer` named in a graphml witness, or None."""
     try:

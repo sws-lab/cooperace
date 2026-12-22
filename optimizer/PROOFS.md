@@ -19,7 +19,7 @@ dominance. Time and score are rationals (the code's floats embed exactly).
 event sweeps (`core._children`, `fastcore._expand`) with the bound they compute (tested, not proved); the integer
 grid arithmetic of `fastcore._grid`; float rounding (the proofs are in exact arithmetic).
 
-**Findings beyond the known restriction bug** (which is fixed in `portfolio.py` of 18:48 and proved exact now):
+**Findings beyond the known restriction bug** (which is fixed in `portfolio.py` and proved exact now):
 1. *Fixed since the engines moved to integer ticks.* `core.caps_expressible` used `ceil(e - 1e-9)`, so an answer at
    `e` in `(k, k + 1e-9]` got the candidate cap `k < e` and `burn_bound` was not a bound (instance in
    `test_candidate_caps_float_edge_burn_bound`; Lean: `candCapPy_not_cover`). The candidate cap is now the exact
@@ -102,7 +102,7 @@ model, which keeps the value (asserted there).
 
 Counts (after findings 1, 2 and 4 were fixed): 24 justified, 1 justified under an unchecked assumption, 0 wrong.
 
-4. *Fixed 18 November.* Under `--near REF --max-changes K` the table was keyed by the prefix's set alone. The
+4. *Fixed.* Under `--near REF --max-changes K` the table was keyed by the prefix's set alone. The
    value a completion adds depends only on the set (`futureV_perm`), but `changes(REF, σ ++ τ)` depends on the
    order of REF's tools in σ (the moves, `|common| − LCS`). So a reordering further from REF, reached first with
    the same score, cut the only prefix whose completions stay within K. Instance (3 tools, 3 tasks, one model,
@@ -113,7 +113,7 @@ Counts (after findings 1, 2 and 4 were fixed): 24 justified, 1 justified under a
    order with `so_σ ++ so_τ` depends on σ only through `so_σ`), so the cut is exact. Cap dominance was already off
    under the limit (dominating and dominated caps differ in changes).
 
-## Tests (`tests/test_lemmas.py`, on 18 November 00:12: 98 passed, 1 skipped (`LEAN_DIFF`), 1 failed in `portfolio.py`'s new refusal of instances without a slowest model, about 130 s)
+## Tests (`tests/test_lemmas.py`)
 
 Brute force on random instances (3 to 5 tools, wrong, zero-score, no-row and guarded rows, 1 to 3 models) with an
 independent evaluator (itself checked against `core.evaluate`): state and gain order independence; the transposition
