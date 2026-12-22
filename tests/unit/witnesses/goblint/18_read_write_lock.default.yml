@@ -6,16 +6,16 @@
     producer:
       name: Goblint
       version: tags/svcomp27-0-gfabf66229
-      command_line: '''/mnt/big-data/vesal/scratch/cooperace-svcomp27-suite/tools/goblint/goblint''
+      command_line: '''/home/cwd/bin/cooperace/tools/goblint/goblint''
         ''--conf'' ''conf/svcomp27/common.json'' ''--conf'' ''conf/svcomp27/verify.json''
         ''--conf'' ''conf/svcomp27/level00.json'' ''--sets'' ''ana.specification''
-        ''/mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/properties/no-overflow.prp''
-        ''--sets'' ''exp.architecture'' ''32bit'' ''/mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i'''
+        ''/home/cwd/sv-benchmarks/c/properties/no-overflow.prp''
+        ''--sets'' ''exp.architecture'' ''32bit'' ''/home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i'''
     task:
       input_files:
-      - /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+      - /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
       input_file_hashes:
-        /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i: 530cbf448b6cf17c0bca095a1467011270d511aa4e4e955e07dc3df8c3dfe236
+        /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i: 530cbf448b6cf17c0bca095a1467011270d511aa4e4e955e07dc3df8c3dfe236
       data_model: ILP32
       language: C
       specification: CHECK( init(main()), LTL(G ! overflow) )
@@ -35,7 +35,7 @@
         format: c_expression
     ghost_updates:
     - location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 716
         column: 3
         function: main
@@ -44,7 +44,7 @@
         value: "1"
         format: c_expression
     - location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 710
         column: 3
         function: thr2
@@ -53,7 +53,7 @@
         value: "0"
         format: c_expression
     - location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 696
         column: 3
         function: thr2
@@ -62,7 +62,7 @@
         value: "1"
         format: c_expression
     - location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 692
         column: 3
         function: thr1
@@ -71,7 +71,7 @@
         value: "0"
         format: c_expression
     - location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 690
         column: 3
         function: thr1
@@ -87,16 +87,16 @@
     producer:
       name: Goblint
       version: tags/svcomp27-0-gfabf66229
-      command_line: '''/mnt/big-data/vesal/scratch/cooperace-svcomp27-suite/tools/goblint/goblint''
+      command_line: '''/home/cwd/bin/cooperace/tools/goblint/goblint''
         ''--conf'' ''conf/svcomp27/common.json'' ''--conf'' ''conf/svcomp27/verify.json''
         ''--conf'' ''conf/svcomp27/level00.json'' ''--sets'' ''ana.specification''
-        ''/mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/properties/no-overflow.prp''
-        ''--sets'' ''exp.architecture'' ''32bit'' ''/mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i'''
+        ''/home/cwd/sv-benchmarks/c/properties/no-overflow.prp''
+        ''--sets'' ''exp.architecture'' ''32bit'' ''/home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i'''
     task:
       input_files:
-      - /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+      - /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
       input_file_hashes:
-        /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i: 530cbf448b6cf17c0bca095a1467011270d511aa4e4e955e07dc3df8c3dfe236
+        /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i: 530cbf448b6cf17c0bca095a1467011270d511aa4e4e955e07dc3df8c3dfe236
       data_model: ILP32
       language: C
       specification: CHECK( init(main()), LTL(G ! overflow) )
@@ -104,7 +104,7 @@
   - invariant:
       type: location_invariant
       location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 717
         column: 3
         function: main
@@ -113,7 +113,7 @@
   - invariant:
       type: location_invariant
       location:
-        file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
+        file_name: /home/cwd/sv-benchmarks/c/pthread-ext/18_read_write_lock.i
         line: 717
         column: 3
         function: main

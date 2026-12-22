@@ -8,9 +8,9 @@
       version: 0.3.0
     task:
       input_files:
-      - /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
+      - /home/cwd/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
       input_file_hashes:
-        /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c: 0a93ea17a7eb1959d7b4006ffd88709d1f0f9bf991a564fd1c5bb23dda0591d4
+        /home/cwd/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c: 0a93ea17a7eb1959d7b4006ffd88709d1f0f9bf991a564fd1c5bb23dda0591d4
       data_model: ILP32
       language: C
       specification: CHECK( init(main()), LTL(G ! data-race) )
@@ -20,13 +20,13 @@
         type: target
         action: follow
         location:
-          file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
+          file_name: /home/cwd/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
           line: 37
           function: list_add
     - waypoint:
         type: target
         action: follow
         location:
-          file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
+          file_name: /home/cwd/sv-benchmarks/c/goblint-regression/09-regions_18-nested_rc.c
           line: 65
           function: main

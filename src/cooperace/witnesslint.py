@@ -70,7 +70,7 @@ FAILED = "failed"
 # Seconds of CPU time and of wall time a lint may take at most. The
 # competition gives the linter 90 s (violation) and 5 min (correctness);
 # in the competition image on one core the components' witnesses take about
-# a second (work/cooperace/2026-11-16/first-verdict-mode.md).
+# a second.
 LINT_SECONDS = 30.0
 
 # The address space in bytes a lint may take at most, and the share of the

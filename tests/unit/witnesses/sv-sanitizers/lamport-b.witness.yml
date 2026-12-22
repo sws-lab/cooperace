@@ -8,9 +8,9 @@
       version: 0.3.0
     task:
       input_files:
-      - /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-atomic/lamport-b.i
+      - /home/cwd/sv-benchmarks/c/pthread-atomic/lamport-b.i
       input_file_hashes:
-        /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-atomic/lamport-b.i: 9bb446a7af732154870b2839e66288d9133e28dfbbe8fe81423789728796a44c
+        /home/cwd/sv-benchmarks/c/pthread-atomic/lamport-b.i: 9bb446a7af732154870b2839e66288d9133e28dfbbe8fe81423789728796a44c
       data_model: ILP32
       language: C
       specification: CHECK( init(main()), LTL(G ! data-race) )
@@ -20,13 +20,13 @@
         type: target
         action: follow
         location:
-          file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-atomic/lamport-b.i
+          file_name: /home/cwd/sv-benchmarks/c/pthread-atomic/lamport-b.i
           line: 706
           function: thr2
     - waypoint:
         type: target
         action: follow
         location:
-          file_name: /mnt/big-data/vesal/active/_SVCOMP_/sv-benchmarks/c/pthread-atomic/lamport-b.i
+          file_name: /home/cwd/sv-benchmarks/c/pthread-atomic/lamport-b.i
           line: 680
           function: thr1
