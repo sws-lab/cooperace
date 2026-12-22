@@ -4,14 +4,16 @@ The exact optimizer of CoOpeRace's first-verdict configurations. Given a table o
 property the schedule (tool order, CPU caps, accepted verdicts) with the highest score under the time model, by branch
 and bound.
 
-- `core.py`, `fastcore.py`: the model's evaluator and the two search engines.
+- `core.py`, `fastcore.py`: the model's evaluator and the two search engines; `leanengine.py` binds the engine
+  written in Lean (`../lean/`, binary `fvopt`).
 - `fvlib.py`: the first-verdict model (data layer, time model, conf output); `data.py`: the table loader.
 - `build.py`: the inputs (tables, decisions, time models) as `core.Instance` objects; `fvout.py`: output.
 - `impl.py`: CoOpeRace's files the model reads, from this checkout or from a named commit.
 - `optimize.py`: fits on a table (`--folds` for held-out scores).
 - `portfolio.py`: the optimal n-tool portfolios of a pool; `pool.py` writes the pool; `portfolio_check.py` recomputes
   them independently; `portfolio_report.py` reports on given tool sets (leave-one-out, swaps, folds).
-- `PROOFS.md`: the theorems of the Lean development behind the search, and an audit of the code against them.
+- `PROOFS.md`: the theorems of `../lean/` behind the search, and an audit of the code against them; `FORMAT.md`: the
+  input format of `fvopt`.
 
 `../derivations/svcomp27` computes the submitted conf with it.
 
@@ -58,3 +60,6 @@ many seeds, which are marked `slow`; the CI (`.github/workflows/ci.yml`, job `op
 `-m "not slow"`. The tests of real tables (`test_tables.py`) read them from
 `COOPERACE_TEST_PRERUN_TABLE`, `COOPERACE_TEST_FINAL_TABLE`, `COOPERACE_TEST_COUNTED_TABLE` and
 `COOPERACE_TEST_COUNTED_CELLS` and are skipped without them.
+
+Tests that need the binary `fvopt` (`cd lean && lake build fvopt`) are skipped when it is missing; the differential
+test against the Lean model runs only with `LEAN_DIFF=1`.

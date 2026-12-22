@@ -4,7 +4,7 @@
         [--robust 1.0,1.3,1.3p] [--trust S|P] [--guards on|off] [--lint-gate on|off] [--decisions FILE]
         [--objective score|never-wrong] [--seed CONF] [--near CONF --max-changes K] [--folds]
         [--time-limit 600] [--min-cap 15] [--tie-caps low|high] [--props p,...] [--name id=Display]
-        [--cooperace WORKTREE] [--freeze TSV | --count-also-excluded-tasks] [--svb DIR] [--provenance TSV] [--allow-partial] [--engine core|fast]
+        [--cooperace WORKTREE] [--freeze TSV | --count-also-excluded-tasks] [--svb DIR] [--provenance TSV] [--allow-partial] [--engine core|fast|lean]
 
 Writes conf.json, conf.oldformat.json (the same schedule in the bracket mode), per-task.tsv, justify.tsv and
 summary.json, which has per property the certificate: optimum, proven upper bound, whether the search was exhaustive.
@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as Bd  # noqa: E402
 import core  # noqa: E402
 import fastcore  # noqa: E402
+import leanengine  # noqa: E402
 import fvout as R  # noqa: E402
 from build import L  # noqa: E402
 
@@ -59,7 +60,7 @@ def fit(D, models, trust="S", never_wrong=False, seed=None, near=None, max_chang
         seeds = [("seed", seed[p])] if seed and p in seed else []
         if near and p in near:
             seeds.append(("near", near[p]))
-        eng = fastcore if engine == "fast" else core
+        eng = {"fast": fastcore, "lean": leanengine}.get(engine, core)
         r = eng.solve(inst, seeds=seeds, time_limit=time_limit, nowrong=never_wrong,
                       ref=near[p] if near else None, max_changes=max_changes if near else None)
         s = canonical(inst, r.sched, tie)
@@ -96,8 +97,8 @@ def main(argv=None):
     Bd.add_freeze_args(ap); Bd.add_data_args(ap)
     ap.add_argument("--svb", default=str(Bd.SVB)); ap.add_argument("--provenance", default=str(Bd.PROV))
     ap.add_argument("--allow-partial", action="store_true")
-    ap.add_argument("--engine", default="core", choices=["core", "fast"],
-                    help="fast: fastcore.py, same results")
+    ap.add_argument("--engine", default="core", choices=["core", "fast", "lean"],
+                    help="fast: fastcore.py, same results; lean: leanengine.py (compiled Lean, verified)")
     a = ap.parse_args(argv)
     if (a.near is None) != (a.max_changes is None):
         ap.error("--near and --max-changes go together")

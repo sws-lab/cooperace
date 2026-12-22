@@ -217,8 +217,9 @@ SPDX-FileCopyrightText = "SV-COMP 2025 organizers and participants"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # The scripts behind the submitted conf and their checks, which have no headers:
-# the simulator, the exact optimizer and the derivation of conf/svcomp27.json.
+# the simulator, the exact optimizer, the derivation of conf/svcomp27.json and
+# the Lean development of the optimizer (a Lake project of its own).
 [[annotations]]
-path = ["simulator/**", "optimizer/**", "derivations/**"]
+path = ["simulator/**", "optimizer/**", "derivations/**", "lean/**"]
 SPDX-FileCopyrightText = "2024-2026 University of Tartu"
 SPDX-License-Identifier = "MIT"

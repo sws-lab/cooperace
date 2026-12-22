@@ -57,6 +57,8 @@ byte for byte from the table of pre-run results, which is attached to the releas
   optimizer takes the property list, the task universe and the guards from it.
 - [`derivations/svcomp27/`](derivations/svcomp27/README.md): how the optimizer computes the submitted conf
   `conf/svcomp27.json`, with the command that reproduces it byte for byte from the pre-run table.
+- [`lean/`](lean/README.md): the Lean 4 proofs of the facts that the optimizer's search relies on, and `fvopt`, an
+  optimizer written in Lean with a proof that its branch and bound is correct.
 - `scripts/` and `tests/`: downloading the components, building, smoke-testing and uploading the archive, and the
   tool's tests; `.github/workflows/ci.yml` runs the checks that need no component.
 - `docs/`: [running CoOpeRace, its tests and its known limits](docs/running.md),

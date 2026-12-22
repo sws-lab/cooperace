@@ -1,9 +1,14 @@
-"""The lemmas of the Lean development FirstVerdict checked on the Python code by brute force on random small
-instances (PROOFS.md lists which test checks which lemma), and the counterexamples transcribed.
+"""The lemmas of the Lean development lean/FirstVerdict checked on the Python code by brute force on
+random small instances (PROOFS.md lists which test checks which lemma), the counterexamples transcribed, and a
+differential test of core.evaluate against the Lean definition (run only with LEAN_DIFF=1, see PROOFS.md).
 Run: python -m pytest -q -p no:cacheprovider \
      optimizer/tests/test_lemmas.py"""
 import itertools
+import json
+import os
+import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +20,7 @@ import core  # noqa: E402
 import fastcore  # noqa: E402
 
 T, F, N = 1, 2, 0
+ROOT = Path(__file__).resolve().parents[2]   # the repository
 
 
 # ------------------------------------------------------------------ instances and an independent evaluator
@@ -397,3 +403,72 @@ def test_buggy_restriction_counterexample():
     assert e.restrict("p", ["a", "z"]) == ("a", "z")                               # the fixed restriction keeps z
     assert e.value("p", ["a", "z"])["value"] == 1
 
+
+# ------------------------------------------------------------------ differential: core.evaluate against the Lean value
+def _q(x):
+    if not np.isfinite(x):
+        return "(1000000 : ℚ)"
+    f = Fraction(float(x))
+    return f"(({f.numerator} : ℚ) / {f.denominator})"
+
+
+def _qt(t):
+    if not np.isfinite(t):
+        return "(1000000 : ℚ)"
+    return f"(({int(t)} : ℚ) / {core.TICKS})"
+
+
+def _lean_instance(name, inst, m, sched):
+    V = {N: ".none", T: ".tt", F: ".ff"}
+    # times as the code uses them: integer ticks (core.TICKS per second), exported as exact rationals
+    rows = "[" + ", ".join("[" + ", ".join(f"⟨{V[int(inst.A[m][i][j])]}, {_qt(inst.Et[m][i][j])}, {_q(inst.S[i][j])}⟩"
+                                           for j in range(inst.n)) + "]" for i in range(inst.k)) + "]"
+    st = "[" + ", ".join(f"⟨{inst.tools.index(t)}, {_qt(core.tick(c))}, ⟨{str(T in a).lower()}, {str(F in a).lower()}⟩⟩"
+                         for t, c, a in sched) + "]"
+    return (f"def r{name} : List (List Row) := {rows}\n"
+            f"#eval value {_qt(inst.Bt)} (List.range {inst.n}) (fun t k => (r{name}.getD t []).getD k ⟨.none, 0, 0⟩) {st}\n")
+
+
+def _edge_instance(rng):
+    """Two tools give an unaccepted verdict (false) and use up a and b; the third answers true at 870 - a - b in
+    decimal arithmetic: whether it fits the budget is decided by rounding (floats against exact rationals)."""
+    k, n = 3, 4
+    A = np.array([[F] * n, [F] * n, [T] * n], np.int8)
+    E = np.zeros((k, n))
+    for j in range(n):
+        a, b = rng.integers(1, 800) + rng.integers(1, 10) / 10, rng.integers(1, 60) + rng.integers(1, 10) / 10
+        E[:, j] = [a, b, round(870 - a - b, 1)]
+    S = np.array([[0.0] * n, [0.0] * n, [1.0] * n])
+    opts = {f"t{i}": [frozenset([T])] for i in range(k)}
+    return core.Instance([f"t{i}" for i in range(k)], [A], [E], S, np.ones((k, n), bool), opts)
+
+
+@pytest.mark.skipif(os.environ.get("LEAN_DIFF") != "1", reason="needs Lean; set LEAN_DIFF=1")
+def test_differential_against_lean():
+    rng = np.random.default_rng(900)
+    out = Path(os.environ.get("LEAN_DIFF_OUT") or "lean-diff").resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    cases, src = [], ["import FirstVerdict\nopen FirstVerdict\n"]
+    for c in range(300):
+        if c % 3 == 2:
+            inst = _edge_instance(rng); m = 0
+            s = [(t, 870.0, inst.optl[i][0]) for i, t in enumerate(inst.tools)]
+        else:
+            inst = rand_inst(rng, 4, 8, M=2, B=870.0)
+            inst = core.Instance(inst.tools, inst.A, [np.where(np.isfinite(e) & (e > 0), 1 + 1.3 * e * 27.3, e)
+                                                      for e in inst.E], inst.S, inst.OK, inst.opts)
+            m = int(rng.integers(inst.M))
+            s = rand_sched(rng, inst)
+        cases.append((inst, m, s))
+        src.append(_lean_instance(c, inst, m, s))
+    f = out / "Diff.lean"
+    f.write_text("\n".join(src))
+    r = subprocess.run(["lake", "env", "lean", str(f)], cwd=ROOT / "lean", capture_output=True, text=True,
+                       timeout=1200)
+    vals = [Fraction(x.strip()) for x in r.stdout.split("\n") if x.strip()]
+    assert len(vals) == len(cases), r.stdout[-2000:] + r.stderr[-2000:]
+    diff = [(c, float(v), core.evaluate(inst, s, m)) for c, ((inst, m, s), v) in enumerate(zip(cases, vals))
+            if float(v) != core.evaluate(inst, s, m)]
+    (out / "diff-result.json").write_text(json.dumps(dict(cases=len(cases), disagreements=diff)))
+    # with integer ticks the evaluator equals the exact model, also where a sum of times equals the budget
+    assert not diff, diff

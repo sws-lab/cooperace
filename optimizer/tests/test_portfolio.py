@@ -114,9 +114,19 @@ def test_zero_point_tool_that_preempts_a_wrong_answer_is_kept():
     assert PF.search(ev, 1, ["z", "w"], near=0.0)["best"]["value"] == 0.0
 
 
-@pytest.mark.parametrize("engines", [("core", "fast")])
+def _lean_available():
+    try:
+        PF._engine("lean")
+        return True
+    except (FileNotFoundError, ImportError):
+        return False
+
+
+@pytest.mark.parametrize("engines", [("core", "fast"), ("core", "lean")])
 @pytest.mark.parametrize("seed", range(3))
 def test_engines_same_curve(seed, engines):
+    if "lean" in engines and not _lean_available():
+        pytest.skip("Lean engine binary missing: cd lean && lake build fvopt")
     P = random_problem(seed, k=7)
     pool = sorted({t for d in P.props.values() for t in d.tools})
     out = {}
@@ -131,8 +141,10 @@ def test_engines_same_curve(seed, engines):
     assert out[engines[0]] == out[engines[1]]
 
 
-@pytest.mark.parametrize("engine", ["fast"])
+@pytest.mark.parametrize("engine", ["fast", "lean"])
 def test_engine_jobs(engine):
+    if engine == "lean" and not _lean_available():
+        pytest.skip("Lean engine binary missing")
     P = random_problem(5, k=7)
     pool = sorted({t for d in P.props.values() for t in d.tools})
     r = []

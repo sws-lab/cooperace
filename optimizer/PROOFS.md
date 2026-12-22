@@ -1,8 +1,8 @@
 # Proofs of the optimizer's claims, and an audit of the code against them
 
 Claude Opus 5.5 (`claude-opus-5-5`), 17 November 2026. Lean v4.35.0, mathlib v4.35.0.
-Lean development: `FirstVerdict.lean` (statements in words) and `FirstVerdict/` (`Model`, `Order`, `Weaken`,
-`Examples`), not part of this repository. Tests: `tests/test_lemmas.py`.
+Lean development: `../lean/FirstVerdict.lean` (statements in words) and `../lean/FirstVerdict/`
+(`Model`, `Order`, `Weaken`, `Examples`). Tests: `tests/test_lemmas.py`.
 
 ## Answer
 
@@ -127,5 +127,69 @@ Lean terms (the tick rationals) and evaluated with `value` by `lake env lean`; a
 ## Rebuild
 
 ```
-python -m pytest -q -p no:cacheprovider optimizer/tests/test_lemmas.py
+cd lean && lake build FirstVerdict
+python -m pytest -q -p no:cacheprovider optimizer/tests/test_lemmas.py   # LEAN_DIFF=1 for the differential test
 ```
+The differential test writes `Diff.lean` (0.6 MB) and `diff-result.json` to `LEAN_DIFF_OUT` (default `lean-diff/`).
+
+## The Lean engine: the optimizer as a verified program
+
+Claude Opus 5.5 (`claude-opus-5-5`), 17–18 November 2026. Lean v4.35.0, mathlib v4.35.0. Code:
+`../lean/FirstVerdict/Exec/Basic.lean` (Lean core and `Std` only: model with integer times, search
+state, bounds, cap dominance, compaction, the search's fast layer, `solveBB`, `refOpt`, the never-wrong transform
+`nwInst`), `Exec/Main.lean` and `Exec/Json.lean` (JSON reader and printer, candidate caps, clock,
+`solve`/`eval`/`serve`; not verified). Proofs: `ExecProof/Scale.lean`, `Sweep.lean`, `Fast.lean`, `Search.lean`,
+`NoWrong.lean`, `Near.lean` (the change limit; code `Exec/Near.lean`). Binary `fvopt`; bridge `leanengine.py`. No `sorry`; every theorem
+below depends on `propext`, `Classical.choice`, `Quot.sound` only (`childSt_stOf`: `propext`, `Quot.sound`);
+no `native_decide`.
+
+| name | statement |
+| --- | --- |
+| `runS_scale`, `valueN_eq`, `fN_eq` | with `u > 0` units per second, the integer run, evaluator and objective are `runS`, `value`, `rvalue` of the scaled model |
+| `valueN_append_le`, `exactB_adm` | the integer node bound bounds every completion (`bound_admissible` through the scaling) |
+| `Rep.child`, `Rep.cmp`, `exactB_rep`, `cb_rep`, `gain_rep` | a search state represents its prefix (per model its value and a sublist of its running tasks omitting only tasks no remaining tool can still change); child steps and compaction keep this, and all sums on it equal those on the full state |
+| `cap_dom_N`, `mem_evalKids` | cap dominance in the integer, robust form; each child of the specification `evalKids` has its objective as value, its child bound bounds every completion, a dominated child has an undominated sibling at least as good |
+| `evalKidsS_eq`, `perNew_eq`, `evalKidsF_eq` | the earlier sorted sweeps equal `evalKids` (still proved; no longer on the search's path) |
+| `Prep`, `tab_pth`, `tab_rth`, `tab_nth`, `tab_ie`, `posT_eq`, `nthT_eq`, `ubT_eq`, `negTT_eq`, `relT_eq`, `cmpT_eq`, `ustarT_eq`, `exactBT_eq` | with the tables of `mkTab` (`Prep I`: `I.tab = mkTab I`), every bound threshold read from a table row equals the specification's (`posN`, `nthr`, `ubTaskF`, `negT`, `relB`, `cmp`, `ustar`, `exactB`); entries are read only for indices in range, otherwise the functions fall back to the specification |
+| `lowIdx_iff`, `bucket_eq`, `passB_eq`, `perB_eq` | the bucket sweep: a binary search gives each item's bucket among the sorted caps, and the prefix sums of the buckets filled in one pass over the running tasks (any order) are, per cap, the sums of the items with key `≤` the cap; so one model's gains, child bounds and positive counts are `gainAux`, `cbAux`, `posCntAux` at every cap |
+| `evalKidsB_eq` | the search's children (`evalKidsB`) are exactly `evalKids` (values, child bounds, dominators), each paired with its values per model (`childG`) |
+| `ubSumT_eq`, `aboveT_eq`, `stepRunT_eq`, `childStT_eq`, `kidStepT_eq`, `mem_candsAtT` | a candidate's node-bound test and child state computed from the carried values equal `exactAboveP` and `childSt`, so the search's child step is `kidStep`; the candidates are the children that pass the cut, in some order |
+| `mapS_eq`, `zipWithS_eq`, `colZipS_eq`, `minZipS_eq`, `sortCapsT_eq` | the plainly recursive list functions and the sort that skips sorted input are the library ones |
+| `childG_eq`, `exactAboveP_eq` | a candidate's values and node-bound test computed from the parent equal those of the built child |
+| `tt_cover` | a table entry with the same steps and at least the values in every model covers the prefix (`futureV_perm`) |
+| `dfs_spec` | under `Prep I`, the search keeps an attained incumbent and a sound table; every completion is at most `max(incumbent, L, openB)`, where `openB` is the largest bound of a subtree left unexplored by the stop request or node limit |
+| `solveBB_correct` | `solveBB` (which computes the tables, `withTab_prep`) returns a schedule with the listed options and candidate caps and `rvalue` equal to the value; complete or not, every such schedule has `rvalue ≤ max(value, L, openB)`; if complete, `≤ max(value, L)` (without `L`: the maximum) |
+| `solveNW_correct`, `refNW_correct` | never-wrong: on `nwInst I` (wrong rows score `-(1 + nK·Σ|score|)`) the returned schedule decides nothing wrongly in any model, its value in `I` is the returned value, and no wrong-free schedule is better (with the same open-bound and early-stop forms) |
+| `changesN`, `changesLB_le` | `changesN ref σ` is `core.changes` (the same formula: inserted + removed + cap and verdict changes + `|common| − LCS`, LCS by the same table; equal by the differential tests, not proved to be the least number of moves); `changesLB` (inserted + changed of a prefix) is at most `changesN` of every extension |
+| `lowV_lt` | `-(1 + nK·Σ|score|)` is below every schedule's value |
+| `dfsF_spec` | the search with leaves accepted only if `feas` holds and prefixes cut only where `prune` implies no feasible extension: the incumbent is a feasible schedule with its value or the low start, and every feasible completion is at most `max(incumbent, L, openB)` (any `feas`, `prune`) |
+| `solveNear_correct` | `solveNear` returns either a schedule with the listed options and candidate caps, within `K` changes of `ref`, whose `rvalue` is the value, or none (value below every schedule's); complete or not, every such schedule within the limit has `rvalue ≤ max(value, L, openB)`; if complete, `≤ max(value, L)` |
+| `serve_prep`, `refOpt_correct` | `serve` calls `solveBB` on the restricted (and, for never-wrong, transformed) instance, so `solveBB_correct` and `solveNW_correct` cover it; the enumeration returns the maximum and a schedule attaining it |
+
+`dfs_spec` and `solveCore_spec` assume `Prep I` (the tables). `solveBB` computes them, and `serve` calls `solveBB`
+(`serve_prep`).
+
+Devices of the search (all in the default binary; none is unverified):
+
+| device | status |
+| --- | --- |
+| node bound at a candidate, model by model, from the parent's lists and the carried values | verified (`exactB_adm`, `exactAbove_iff`, `exactAboveP_eq`, `aboveT_eq`) |
+| child bound at the parent (two events per task), by the bucket sweep | verified (`cb_model`, `perB_eq`, `evalKidsB_eq`) |
+| bound thresholds, relevance and cap-dominance thresholds from per-instance tables | verified (`Prep`, `posT_eq` … `ustarT_eq`) |
+| cap dominance (fastcore `_keep`) | verified (`cap_dom_N`, `domWalk_spec`, `mem_evalKids`) |
+| relevance compaction (fastcore `CANDNZ`, per model) | verified (`Rep`, `cmpT_eq`) |
+| leaves raise the incumbent; candidates by child bound, at the root the 16 best re-ordered by exact bound | verified (any order: `mem_candsAtT`) |
+| transposition table (at most `--tt-max` keys, default 300000) | verified (`tt_cover`, `TTInv`); `--no-tt` turns it off |
+| warm start, early stop (`target`, `lower`), node limit, open bound | verified (`solveBB_correct`) |
+| time limit `--time-limit-ms`: a stop function asked at every node | verified for every stop function; it reads the clock through `implemented_by` (`Main.lean`), the only unverified part; `leanengine` kills the process group 10 s after the limit |
+| never-wrong objective (`--nowrong`, `serve` field `nowrong`) | verified (`solveNW_correct`); cap dominance stays sound because wrong rows have negative scores |
+| change limit (`fvopt solve --near REF.json --max-changes K`, `leanengine.solve(ref=, max_changes=)`) | verified (`solveNear_correct`): a separate search `solveNear`, without the transposition table and cap dominance; not with `--nowrong`, not in `serve` |
+
+The trusted base besides the kernel: the Lean compiler and runtime (including `Std.HashMap`, `Array.ofFn`,
+`Array.modify`, and the `@[csimp]` replacements of `List.mergeSort`, `filterMap`, `flatMap`), `Main.lean` and
+`Json.lean` (JSON reading and printing; the candidate caps, which the theorems take as given lists: `candCap_cover`
+and `cap_theorem` relate them to all expressible caps; `serve`'s restriction to a tool subset, which empties the
+other tools' options; the clock), and the bridge (export of `core.Instance.Et` ticks and `OK` flags, mapping back of
+schedules). Values are `Int` and times `Nat` (arbitrary precision: small values are unboxed scalars in the
+generated C, larger ones fall back to big numbers), so there is no machine-integer overflow to exclude.
+`tests/test_leanengine.py` checks the whole path against `core`, including never-wrong.

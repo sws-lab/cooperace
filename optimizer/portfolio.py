@@ -117,9 +117,13 @@ _ENG = None
 
 
 def _engine(name):
-    """core or fastcore."""
+    """core, fastcore or leanengine (the verified Lean optimizer; its binary must be built)."""
     if name == "core":
         return core
+    if name == "lean":
+        m = importlib.import_module("leanengine")
+        m._binary()                      # FileNotFoundError with the build command if the binary is missing
+        return m
     return importlib.import_module("fastcore")
 
 
@@ -145,6 +149,25 @@ def _prepared(P, p, fold):
     return _PREP[k]
 
 
+_SERV = {}
+
+
+def _server(P, p, fold):
+    """leanengine.Server over every usable tool of p (per process, per problem, property and fold)."""
+    k = (id(P), p, fold)
+    if k not in _SERV:
+        import leanengine
+        d = P.props[p]
+        _SERV[k] = leanengine.Server(_instance(core, P, p, [t for t in d.tools if d.opts.get(t)], P.mask(p, fold)))
+    return _SERV[k]
+
+
+def _close_servers():
+    for s in _SERV.values():
+        s.close()
+    _SERV.clear()
+
+
 def _solve(job, P=None, eng=None):
     """One V_p. job = (prop, tools, fold, seeds, time limit, target). Result fields: value (a feasible schedule's
     value: a lower bound), bound (proven upper bound), exhaustive (value is the optimum), closed (the search ended,
@@ -160,6 +183,10 @@ def _solve(job, P=None, eng=None):
         inst = _instance(core, P, p, tools, P.mask(p, fold))
         r = core.solve(inst, seeds=seeds, time_limit=tl, max_nodes=mn)
         target = None
+    elif getattr(eng, "Server", None) is not None:          # Lean engine: one server per property and fold
+        S = _server(P, p, fold)
+        inst = S.prep.instance(tools)
+        r = S.solve(tools, seeds=seeds, time_limit=tl, target=target, max_nodes=mn)
     else:
         inst = _prepared(P, p, fold).instance(tools)
         r = eng.solve(inst, seeds=seeds, time_limit=tl, target=target, max_nodes=mn)
@@ -174,6 +201,8 @@ def _solve(job, P=None, eng=None):
 def _init_worker(engine):
     global _ENG
     _ENG = _engine(engine)
+    import atexit
+    atexit.register(_close_servers)
 
 
 def slowest_model(d, p="", models=()):
@@ -374,6 +403,7 @@ class Evaluator:
     def close(self):
         if self.pool is not None:
             self.pool.close(); self.pool.join(); self.pool = None
+        _close_servers()
 
 
 # ------------------------------------------------------------------ outer search
@@ -543,7 +573,7 @@ def main(argv=None):
     ap.add_argument("--n", default="1-8"); ap.add_argument("--force-in", default=""); ap.add_argument("--force-out", default="")
     ap.add_argument("--fixed-set", action="append", default=[], help="evaluate this set only (repeatable)")
     ap.add_argument("--robust", default="1.0,1.3,1.3p"); ap.add_argument("--trust", default="S", choices=["S", "P"])
-    ap.add_argument("--engine", default="core", choices=["core", "fast"]); ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--engine", default="core", choices=["core", "fast", "lean"]); ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--cache"); ap.add_argument("--time-limit-inner", type=float, default=60.0)
     ap.add_argument("--max-nodes", type=int, default=0, help="node limit per V_p (memory guard; 0: none); a fit that "
                     "hits it keeps its incumbent and open bound, like one that hits the time limit")

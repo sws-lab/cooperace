@@ -1,0 +1,15 @@
+name = "cooperace-lean"
+defaultTargets = ["FirstVerdict", "fvopt"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "FirstVerdict"
+globs = ["FirstVerdict.*"]
+
+[[lean_exe]]
+name = "fvopt"
+root = "FirstVerdict.Exec.Main"
