@@ -330,7 +330,7 @@ def old_format(conf):
     simulate.py on it gives the first-verdict model's numbers when no gate is used."""
     c = json.loads(json.dumps(conf))
     for st in c["properties"].values():
-        ents = st["answers"][0]; st.pop("firstVerdict")
+        ents = st["answers"][0]; st.pop("firstVerdict"); st.pop("witnessLint", None)
         order = [(ph["tools"] if isinstance(ph, dict) else ph)[0] for ph in st["phases"]]
         st["answers"] = [[e for e in ents if e.split(":")[0] == t] for t in order]
         st["witnesses"] = []

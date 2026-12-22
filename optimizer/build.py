@@ -477,4 +477,7 @@ class Data:
         return L.parse(conf, self.names)
 
     def emit(self, p, sched):
-        return L.emit(self.P[p], sched, self.names, self.guards)
+        st = L.emit(self.P[p], sched, self.names, self.guards)
+        if self.gate is not None:                       # the fit counts on WitnessLint: the conf has to ask for it
+            st["witnessLint"] = True
+        return st

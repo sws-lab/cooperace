@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build  # noqa: E402
 import fvlib as L  # noqa: E402
 from data import FALSE, NONE, TRUE, Prop  # noqa: E402
 
@@ -83,7 +84,18 @@ def test_pessimistic_memory_turns_an_oom_row_into_a_run_to_the_cap():
 
 
 def test_old_format_is_one_bracket_per_tool_in_run_order_without_witness_suppliers():
-    c = {"properties": {"unreach-call": {"firstVerdict": True, "phases": [["B"], ["A"]], "cpuTimeLimits": {},
+    c = {"properties": {"unreach-call": {"firstVerdict": True, "witnessLint": True,
+                                         "phases": [["B"], ["A"]], "cpuTimeLimits": {},
                                          "memoryLimits": {}, "runCpuTimeBudget": 870, "answers": [["A:true", "B"]]}}}
     o = L.old_format(c)["properties"]["unreach-call"]
-    assert o["answers"] == [["B"], ["A:true"]] and o["witnesses"] == [] and "firstVerdict" not in o
+    assert o["answers"] == [["B"], ["A:true"]] and o["witnesses"] == []
+    assert "firstVerdict" not in o and "witnessLint" not in o
+
+
+def test_a_conf_fitted_with_the_lint_gate_asks_for_witnesslint():
+    data = object.__new__(build.Data)
+    data.P, data.names, data.guards = {"unreach-call": None}, {"a": "A", "b": "B"}, None
+    for gate, asked in ((None, None), ({("unreach-call", T)}, True)):
+        data.gate = gate
+        st = data.emit("unreach-call", [("a", 100, BOTH), ("b", 870, BOTH)])
+        assert st["firstVerdict"] is True and st.get("witnessLint") is asked
