@@ -54,6 +54,9 @@ jobs:
       - name: Unit tests
         run: python -m pytest -q -m "not slow" tests/unit
 
+      - name: The numbers of the competition paper match their data
+        run: python paper/tables/check.py
+
   # The optimizer's tests, on generated instances: they need no table and no
   # component (the tests of real tables are skipped without them).
   optimizer-tests:

@@ -1,0 +1,6 @@
+property	candidate_caps	schedules	prefixes	seconds
+no-data-race	goblint 2, ikos-conc 3, ugemcutter 66, dartagnan 19, deagle 16, theta 46, saf 5, iekke 28	36342410779654	5	0.02
+unreach-call	goblint 2, ugemcutter 36, dartagnan 17, deagle 9, theta 29, saf 19, iekke 43	1473418974608	109	0.06
+no-overflow	goblint 2, ugemcutter 43, dartagnan 17, deagle 12, theta 45, saf 4, iekke 37	674405230933	976	0.44
+valid-memsafety	goblint 2, ugemcutter 23, dartagnan 11, deagle 5, theta 21, saf 2, iekke 29	18955132054	2975	1.44
+all		38509190117249	4065	1.96

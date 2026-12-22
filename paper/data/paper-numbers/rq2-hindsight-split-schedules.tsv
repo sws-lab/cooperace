@@ -1,0 +1,9 @@
+fit	property	schedule
+D, 3,099 cells	no-data-race	ikos-conc 20, deagle 80, theta 50, saf 15, dartagnan 780, goblint 15 true, iekke 375
+D, 3,099 cells	unreach-call	iekke 215, deagle 70, ugemcutter 245, goblint 15 true, theta 245, dartagnan 160
+D, 3,099 cells	no-overflow	theta 20, iekke 375, saf 15, ugemcutter 255, dartagnan 160, goblint 15 true, deagle 15
+D, 3,099 cells	valid-memsafety	goblint 15 true, saf 15 true, theta 285, deagle 205, dartagnan 80, ugemcutter 345, iekke 375
+D, the 2,833 counted cells	no-data-race	ikos-conc 20, deagle 785, saf 15, dartagnan 780, theta 45, goblint 15 true, iekke 30
+D, the 2,833 counted cells	unreach-call	iekke 70, ugemcutter 180, dartagnan 355, goblint 15 true, theta 245
+D, the 2,833 counted cells	no-overflow	theta 20, iekke 375, saf 15, ugemcutter 255, dartagnan 160, goblint 15 true, deagle 15
+D, the 2,833 counted cells	valid-memsafety	iekke 30, saf 15 true, goblint 15 true, deagle 205, theta 285, dartagnan 80, ugemcutter 320

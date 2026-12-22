@@ -1,0 +1,23 @@
+property	task	expected	replay_decider	replay_answer	replay_score	replay_end	run_decider	run_answer	run_score	run_status	run_category	run_cpu	difference
+no-data-race	c/pthread-complex/elimination_backoff_stack-race.yml	false	dartagnan	false	1.0	410.53	iekke	false	1.0	false(no-data-race)	correct	420.702	0.0
+no-overflow	c/goblint-regression/06-symbeq_05-funloop_hard2.yml	true	theta	true	2.0	20.85	iekke	true	2.0	true	correct	57.472	0.0
+no-overflow	c/goblint-regression/09-regions_12-arraycollapse_rc.yml	true	iekke	true	2.0	70.48	theta	true	2.0	true	correct	28.225	0.0
+no-overflow	c/goblint-regression/09-regions_17-arrayloop_nr.yml	true	iekke	true	2.0	113.1	theta	true	2.0	true	correct	30.062	0.0
+no-overflow	c/goblint-regression/28-race_reach_21-deref_read_racing.yml	true			0.0	860.0	goblint	true	0.0	witness-version mismatch (true)	error	867.822	0.0
+no-overflow	c/goblint-regression/28-race_reach_22-deref_read_racefree.yml	true			0.0	860.0	goblint	true	0.0	witness-version mismatch (true)	error	868.257	0.0
+no-overflow	c/goblint-regression/28-race_reach_36-indirect_racefree.yml	true			0.0	860.0	goblint	true	0.0	witness-version mismatch (true)	error	866.889	0.0
+no-overflow	c/ldv-races/race-3_2-container_of-global.yml	true	iekke	true	2.0	30.12	theta	true	2.0	true	correct	31.083	0.0
+no-overflow	c/libvsync/ttaslock.yml	true	saf	true	2.0	308.24	iekke	true	2.0	true	correct	297.838	0.0
+no-overflow	c/pthread-overflow/arg-loop-index-address.yml	false	iekke	false	1.0	24.67	theta	false	1.0	false(no-overflow)	correct	28.804	0.0
+no-overflow	c/pthread-overflow/barrier-off-by-one.yml	false	iekke	false	1.0	22.69	theta	false	1.0	false(no-overflow)	correct	31.201	0.0
+no-overflow	c/pthread-overflow/mutex-local-mutex.yml	false	theta	false	1.0	18.94	iekke	false	1.0	false(no-overflow)	correct	35.793	0.0
+no-overflow	c/pthread-wmm/safe016_rmo.oepc.yml	true	iekke	true	2.0	27.56	theta	true	2.0	true	correct	27.429	0.0
+no-overflow	c/pthread-wmm/safe016_rmo.opt.yml	true	iekke	true	2.0	26.51	theta	true	2.0	true	correct	27.963	0.0
+no-overflow	c/pthread-wmm/safe019_rmo.oepc.yml	true	iekke	true	2.0	27.53	theta	true	2.0	true	correct	26.928	0.0
+no-overflow	c/pthread/fib_safe-11.yml	true			0.0	860.0	deagle	true	0.0	unconfirmed (true)	correct-unconfirmed	867.395	0.0
+no-overflow	c/pthread/fib_unsafe-11.yml	true			0.0	860.0	deagle	true	0.0	unconfirmed (true)	correct-unconfirmed	866.073	0.0
+no-overflow	c/pthread/fib_unsafe-5.yml	true	iekke	true	2.0	33.32	theta	true	2.0	true	correct	28.806	0.0
+no-overflow	c/pthread/queue_ok.yml	true	dartagnan	true	2.0	749.84	dartagnan	true	0.0	unconfirmed (true)	correct-unconfirmed	770.959	-2.0923
+no-overflow	c/weaver/chl-name-comparator-symm.wvr.yml	true	saf	true	2.0	308.18	theta	true	2.0	true	correct	29.856	0.0
+no-overflow	c/weaver/parallel-misc-3-extended.wvr.yml	true	saf	true	2.0	308.11	saf	true	0.0	unconfirmed (true)	correct-unconfirmed	316.478	-2.0923
+no-overflow	c/weaver/parallel-ticket-8.wvr.yml	true	iekke	true	0.0	146.72	saf	true	0.0	unconfirmed (true)	correct-unconfirmed	317.016	0.0

@@ -1,0 +1,16 @@
+property	reason	cells	gained	lost	raw	normalized
+no-data-race	answer the pre-run did not have or lost	3	1	2	0.0	-0.0
+no-overflow	CoOpeRace's own time or the budget edge	4	0	2	-4.0	-4.18
+no-overflow	answer the pre-run did not have or lost	5	1	4	-6.0	-6.28
+no-overflow	validation changed	17	2	15	-23.0	-24.06
+no-overflow	witness version	6	0	6	-12.0	-12.55
+unreach-call	answer the pre-run did not have or lost	11	10	0	20.0	19.98
+unreach-call	validation changed	3	0	3	-3.0	-3.0
+unreach-call	witness version	19	0	19	-38.0	-37.96
+valid-memsafety	answer the pre-run did not have or lost	5	1	4	-4.0	-9.17
+category	CoOpeRace's own time or the budget edge	4	0	2	-4.0	-4.18
+category	answer the pre-run did not have or lost	24	13	10	10.0	4.53
+category	validation changed	20	2	18	-26.0	-27.06
+category	witness version	25	0	25	-50.0	-50.51
+category	all differing cells	73	15	55	-70.0	-77.22
+category	same outcome, other decider	61	0	0	0.0	0.0

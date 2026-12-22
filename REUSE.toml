@@ -223,3 +223,16 @@ SPDX-License-Identifier = "CC-BY-4.0"
 path = ["simulator/**", "optimizer/**", "derivations/**", "lean/**"]
 SPDX-FileCopyrightText = "2024-2026 University of Tartu"
 SPDX-License-Identifier = "MIT"
+
+# The data and scripts of the competition paper. The final results of the
+# tools and Goblint's pre-run are the competition's, under the license of its
+# result archives.
+[[annotations]]
+path = "paper/**"
+SPDX-FileCopyrightText = "2024-2026 University of Tartu"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["paper/data/final-concurrency.tsv.gz", "paper/data/goblint-bundled.tsv"]
+SPDX-FileCopyrightText = "SV-COMP 2027 organizers and participants"
+SPDX-License-Identifier = "CC-BY-4.0"

@@ -1,0 +1,9 @@
+key	name	short	technique	version	doi	paper_key	archive_key
+goblint	Goblint	Goblint	abstract interp., portfolio	tags/svcomp27-0-g69e8eb70b	10.5281/zenodo.24288102	SaanKPHESVS26	ArchGoblint27
+ikos-conc	IKOS-ConC	IKOS-ConC	abstract interp., SMT check	1.0	10.5281/zenodo.24225248	BratNSV14	ArchIkosConc27
+ugemcutter	Ultimate GemCutter	GemCutter	commutativity, CEGAR	0.3.2-c425bfe6	10.5281/zenodo.24339861	KlumppDHSEFP22	ArchGemCutter27
+dartagnan	Dartagnan	Dartagnan	BMC for weak memory	4.5.0-alpha	10.5281/zenodo.24326544	PonceDeLeonFHM18,PonceDeLeonFHM20	ArchDartagnan27
+deagle	Deagle	Deagle	partial-order BMC	4.2.0	10.5281/zenodo.24356707	HeSF22	ArchDeagle27
+theta	Theta	Theta	CEGAR, BMC	8.12.1	10.5281/zenodo.24339979	TothHVMM17,TelbiszBSV25	ArchTheta27
+saf	SAF	SAF	abstract interp., bug finding	0.1.0 (LLVM 21.1)	10.5281/zenodo.24267653		ArchSaf27
+iekke	iekke	iekke	BMC, CSeq-style encoding	2.0	10.5281/zenodo.24279954		ArchIekke27

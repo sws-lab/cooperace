@@ -1,0 +1,6 @@
+game	V_N	oracle_N	oracle_minus_V	valF_sigma0	sum_shapley	monotone_violations
+no-data-race	1213.61	1213.61	0.0	1211.12	1213.61	0
+unreach-call	823.13	824.13	1.0	811.14	823.13	0
+no-overflow	1147.64	1151.82	4.18	1139.27	1147.64	0
+valid-memsafety	967.25	967.25	0.0	944.33	967.25	0
+category	4151.63	4156.81	5.18	4105.86	4151.63	0
