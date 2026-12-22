@@ -261,9 +261,18 @@ def test_check_and_dry_run_install_nothing(tmp_path, monkeypatch):
     assert not setup.options.exists()
 
 
+class TransportError(Exception):
+    """httpx.TransportError, the base class of httpx's timeouts and connection errors."""
+
+
+class FmDataException(Exception):
+    """fm_tools' base class of its errors, among them an answer of Zenodo with another code than 200."""
+
+
 def fake_fm_tools(monkeypatch, download):
-    """Stubs of the three fm_tools modules install imports; `download` is
-    called with the target directory in place of the real download."""
+    """Stubs of the four fm_tools modules install imports, and of httpx, with
+    which they download; `download` is called with the target directory in
+    place of the real download."""
     class Version:
         def __init__(self, tool, version_id):
             self.version_id = version_id
@@ -272,11 +281,13 @@ def fake_fm_tools(monkeypatch, download):
             download(target, self.version_id)
 
     for module, attribute, value in [("fm_tools.download", "DownloadDelegate", lambda: None),
+                                     ("fm_tools.exceptions", "FmDataException", FmDataException),
                                      ("fm_tools.fmtool", "FmTool", lambda data: data),
                                      ("fm_tools.fmtoolversion", "FmToolVersion", Version)]:
         stub = types.ModuleType(module)
         setattr(stub, attribute, value)
         monkeypatch.setitem(sys.modules, module, stub)
+    monkeypatch.setitem(sys.modules, "httpx", types.SimpleNamespace(TransportError=TransportError))
 
 
 def test_install_records_the_doi_after_the_download(tmp_path, monkeypatch):
@@ -299,6 +310,32 @@ def test_a_failed_download_leaves_no_record(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         dt.install("goblint", GOBLINT_DATA, "svcomp26", "10.5281/zenodo.1", tmp_path / "tools")
     assert dt.stale_tools({"goblint": "10.5281/zenodo.1"}, tmp_path / "tools") == {"goblint": None}
+
+
+@pytest.mark.parametrize("error", [TransportError("The read operation timed out"),
+                                   FmDataException("Server returned the code: 504")])
+@pytest.mark.parametrize("failures, installed", [(4, True), (5, False)])
+def test_install_tries_a_download_that_fails_five_times(tmp_path, monkeypatch, capsys, error, failures, installed):
+    attempts, pauses = [], []
+
+    def download(target, version_id):
+        attempts.append(target)
+        if len(attempts) <= failures:
+            raise error
+        target.mkdir()
+
+    fake_fm_tools(monkeypatch, download)
+    monkeypatch.setattr(dt.time, "sleep", pauses.append)
+    if installed:
+        dt.install("goblint", GOBLINT_DATA, "svcomp26", "10.5281/zenodo.1", tmp_path / "tools")
+    else:
+        with pytest.raises(SystemExit, match="^goblint: the download of 10.5281/zenodo.1 failed 5 times. Run the "
+                                             "script again: it keeps the components that are installed.$"):
+            dt.install("goblint", GOBLINT_DATA, "svcomp26", "10.5281/zenodo.1", tmp_path / "tools")
+    assert (len(attempts), pauses) == (5, [10] * 4)
+    assert capsys.readouterr().err.count(
+        f"goblint: the download of 10.5281/zenodo.1 failed: {type(error).__name__}: {error}") == failures
+    assert dt.installed_doi(tmp_path / "tools" / "goblint") == ("10.5281/zenodo.1" if installed else None)
 
 
 # Deagle's entry at an older fm-tools commit, which still lists the DOI 10.5281/zenodo.40 that

@@ -93,6 +93,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -375,17 +376,39 @@ def look_up(names: list[str], wanted: dict[str, str], fm_tools_dir: Path | None,
     return found
 
 
+def retry(action, what: str, failures: tuple[type[Exception], ...], attempts: int = 5, pause: float = 10) -> None:
+    """Runs `action`, again when it raises one of `failures`, at most `attempts`
+    times and `pause` seconds apart. After the last failure the script ends
+    with one line that names `what`."""
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(pause)
+        try:
+            action()
+            return
+        except failures as error:
+            print(f"{what} failed: {type(error).__name__}: {error}", file=sys.stderr)
+    sys.exit(f"{what} failed {attempts} times. Run the script again: it keeps the components that are installed.")
+
+
 def install(name: str, data: dict, version_id: str, doi: str, tools_root: Path) -> None:
     """Downloads the archive of the version `version_id` of the fm-tools entry
     `data` into tools_root/<name>, replacing what is there, and then records
-    `doi` in it."""
+    `doi` in it. Zenodo does not always answer, or answers with a server error,
+    so a download that fails is tried again."""
+    import httpx
     from fm_tools.download import DownloadDelegate
+    from fm_tools.exceptions import FmDataException
     from fm_tools.fmtool import FmTool
     from fm_tools.fmtoolversion import FmToolVersion
 
     tools_root.mkdir(exist_ok=True)
     version = FmToolVersion(FmTool(data), version_id)
-    version.download_and_install_into(tools_root / name, delegate=DownloadDelegate(), show_loading_bar=True)
+
+    def download():
+        version.download_and_install_into(tools_root / name, delegate=DownloadDelegate(), show_loading_bar=True)
+
+    retry(download, f"{name}: the download of {doi}", (httpx.TransportError, FmDataException))
     (tools_root / name / RECORD_NAME).write_text(doi + "\n")
 
 
