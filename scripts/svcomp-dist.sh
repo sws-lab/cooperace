@@ -10,7 +10,7 @@
 #   FMTOOLS_VERSION=svcomp27 scripts/svcomp-dist.sh
 #
 # The archive holds the tracked files cooperace, src/, conf/, lib/, LICENSE, the
-# GPL texts of LICENSES/, README.md, THIRD-PARTY-SOURCES.md, tools.txt,
+# GPL texts of LICENSES/, README.md, docs/, THIRD-PARTY-SOURCES.md, tools.txt,
 # tools-options.json and tools-checkers.txt, the smoke-test script and the two
 # files it runs on, and the witnesses of the linter's self-test
 # (tests/witnesslint), as committed except where CONF_VARIANT and WITNESS_MODE
@@ -83,7 +83,7 @@ rm -rf "${DIST}"
 mkdir -p "${DIST}/tools"
 
 git archive "${TREE}" cooperace src conf lib LICENSE LICENSES/GPL-2.0-only.txt LICENSES/GPL-3.0-or-later.txt \
-  README.md THIRD-PARTY-SOURCES.md tools.txt tools-options.json tools-checkers.txt \
+  README.md docs THIRD-PARTY-SOURCES.md tools.txt tools-options.json tools-checkers.txt \
   tests/properties/no-data-race.prp tests/no-data-race/00-sanity_09-include.i \
   tests/witnesslint/program.c tests/witnesslint/valid.witness.yml tests/witnesslint/invalid.witness.yml \
   | tar -x -C "${DIST}"

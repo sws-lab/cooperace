@@ -585,7 +585,7 @@ def test_the_svcomp27_conf_ends_every_phase_of_tools_with_cpu_time_limits_by_a_w
 def test_the_svcomp27_conf_keeps_the_task_limits_of_every_phase_to_4096(known, conf_path):
     """In every phase of a conf the task limits of its tools
     (ComponentSpec.task_limit) add up to at most 4096: within a run limited
-    to 5000 tasks, as README.md runs CoOpeRace under runexec, CoOpeRace
+    to 5000 tasks, as docs/running.md runs it under runexec, CoOpeRace
     keeps 900 of its own even when every tool of a phase reaches its limit,
     as sv-sanitizers does on a program that creates threads without bound."""
     strategies = config.load_strategies(json.loads(conf_path.read_text()), known)
