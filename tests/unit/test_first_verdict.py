@@ -413,18 +413,13 @@ def test_random_scenarios_deliver_the_chronologically_first_accepted_verdict_wit
                     tmp_path, monkeypatch, capsys)
 
 
-# The other first-verdict confs of the repository, by variant (conf/README.md)
-FV_VARIANTS = ["fv-theta", "saf", "fv-final-nosaf", "fv-final-saf", "fv-final-saf-readmit", "fv-final-saf-iekke",
-               "fv-final-saf-readmit-iekke", "all9"]
-# The first-verdict confs: the default one, which was submitted, and the others
-FV_CONFS = {"svcomp27": json.loads((ROOT / "conf" / "svcomp27.json").read_text()),
-            **{variant: json.loads((ROOT / "conf" / f"svcomp27-{variant}.json").read_text())
-               for variant in FV_VARIANTS}}
+# The default conf, which was submitted
+CONF = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
 # Its wall-time limits scaled to the scenarios' delays (0.04 s to 0.96 s): the 37 s phases of the 15 s caps become
 # 0.12 s, so that their components sometimes end within them, and the long phases (450 s and more) 1.4 s and more,
 # which no delay reaches. (At 0.001, 37 s became 0.037 s, below every delay: every 15 s component was cut, only the
 # long phases could decide, and in confs with two of them a seed could give no definite verdict in all 25 scenarios.)
-FV_THETA_WALL_SCALE = 0.0032
+CONF_WALL_SCALE = 0.0032
 
 
 def scaled(conf_strategy, scale):
@@ -435,9 +430,8 @@ def scaled(conf_strategy, scale):
     return {**conf_strategy, "phases": phases}
 
 
-@pytest.mark.parametrize("variant", list(FV_CONFS))
-def test_the_fv_theta_conf_is_in_the_mode_in_every_property(variant):
-    strategies = config.load_strategies(FV_CONFS[variant], REGISTRY)
+def test_the_default_conf_is_in_the_mode_in_every_property():
+    strategies = config.load_strategies(CONF, REGISTRY)
 
     assert set(strategies) == set(PROPERTY_FILES)
     assert all(loaded.first_verdict for loaded in strategies.values())
@@ -445,16 +439,13 @@ def test_the_fv_theta_conf_is_in_the_mode_in_every_property(variant):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("variant", list(FV_CONFS))
 @pytest.mark.parametrize("lint", [False, True], ids=["internal-check", "witnesslint"])
 @pytest.mark.parametrize("property_name", list(PROPERTY_FILES))
-def test_random_scenarios_on_the_fv_theta_conf_deliver_the_first_accepted_verdict_with_its_own_witness(
-        property_name, lint, variant, tmp_path, monkeypatch, capsys, fast):
-    properties = FV_CONFS[variant]["properties"]
-    conf_strategy = {key: value for key, value in properties[property_name].items() if key != "witnessLint"}
-    conf_strategy = scaled(conf_strategy, FV_THETA_WALL_SCALE)
-    #The seed of fv-theta is kept, so that its scenarios are those of before
-    seed = ("fv-theta" if variant == "fv-theta" else f"fv-{variant}") + f" {property_name}" + (" lint" if lint else "")
+def test_random_scenarios_on_the_default_conf_deliver_the_first_accepted_verdict_with_its_own_witness(
+        property_name, lint, tmp_path, monkeypatch, capsys, fast):
+    conf_strategy = {key: value for key, value in CONF["properties"][property_name].items() if key != "witnessLint"}
+    conf_strategy = scaled(conf_strategy, CONF_WALL_SCALE)
+    seed = f"fv-svcomp27 {property_name}" + (" lint" if lint else "")
     check_scenarios(property_name, lambda _rng: conf_strategy, seed, lint, tmp_path, monkeypatch, capsys)
 
 
@@ -463,8 +454,8 @@ def check_scenarios(property_name, make_strategy, seed, lint, tmp_path, monkeypa
     `make_strategy(rng)` (with witnessLint if `lint`) through cli.run and checks the
     mode's rules on each; if they include no scenario with a definite verdict
     or none without one, more, up to MAX_SCENARIOS in all, until they do. (In
-    a conf whose verdicts all need a witness, such as the candidates' no-overflow
-    with seven components, few random behaviours give any accepted verdict.)"""
+    a strategy whose verdicts all need a witness, such as the default conf's
+    no-overflow, few random behaviours give any accepted verdict.)"""
     task = tmp_path / "task.c"
     task.write_text("int main(void) { return 0; }\n")
     monkeypatch.chdir(tmp_path)

@@ -83,10 +83,9 @@ def with_changes(strategy, **changes):
 
 # --- the confs in the repository ---------------------------------------------
 
-# The confs of SV-COMP 2027 (conf/README.md), among them the default one, which
-# was submitted, and the bracket conf. The rules for the competition's limits
-# below hold for each.
-SVCOMP27_CONFS = [*sorted((ROOT / "conf").glob("svcomp27*.json")), BRACKET_CONF]
+# The default conf, which was submitted to SV-COMP 2027, and the bracket conf.
+# The rules for the competition's limits below hold for both.
+SVCOMP27_CONFS = [ROOT / "conf" / "svcomp27.json", BRACKET_CONF]
 
 
 def test_the_repository_has_the_confs_this_file_checks():

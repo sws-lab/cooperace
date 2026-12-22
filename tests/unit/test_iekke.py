@@ -6,26 +6,20 @@
 property: its registry entry and options, its command line per property and
 data model, the time budget CoOpeRace passes its wrapper (DEAGLE_BUDGET,
 ComponentSpec.budget_variable), the status that BenchExec's iekke module
-gives its real output and which of those CoOpeRace accepts, which of its
-witness files count, and the test conf conf/svcomp27-iekke.json against the
-rules for the competition's limits, the invariant that no verdict is
-synthesized, and the first-verdict scenarios.
+gives its real output and which of those CoOpeRace accepts, and which of its
+witness files count.
 
 tests/unit/iekke-output holds (as .out files) the output of iekke 24279954 run
-by CoOpeRace (conf/svcomp27-iekke.json limits, in the competition image
-user:2027, 3 GB, 1 core), and tests/unit/witnesses/iekke the witness.yml each
-of those runs wrote, unchanged. Each file is named <task>.<property>.<verdict>. No component is
-run here: the version that the iekke module asks the tool for is set on the
-tool-info object."""
-import json
+by CoOpeRace (600 s of CPU time and 90% of the run's memory for iekke, in the
+competition image user:2027, 3 GB, 1 core), and tests/unit/witnesses/iekke the
+witness.yml each of those runs wrote, unchanged. Each file is named
+<task>.<property>.<verdict>. No component is run here: the version that the
+iekke module asks the tool for is set on the tool-info object."""
 from pathlib import Path
 
 import pytest
-import test_config
-import test_first_verdict
-import test_no_synthesized_verdicts as synthesized
 
-from src.cooperace import components, config, execution, strategy, witnesses, witnesslint
+from src.cooperace import components, execution, witnesses
 from src.cooperace.components import (
     OPTIONS_FILE,
     PROGRAM_TASK_LIMIT,
@@ -42,8 +36,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).resolve().parent / "iekke-output"
 WITNESSES = Path(__file__).resolve().parent / "witnesses" / "iekke"
 PROPERTIES = ROOT / "tests" / "properties"
-IEKKE_CONF_PATH = ROOT / "conf" / "svcomp27-iekke.json"
-IEKKE_CONF = json.loads(IEKKE_CONF_PATH.read_text())
 DOI = "10.5281/zenodo.24279954"
 
 
@@ -335,67 +327,3 @@ def test_iekke_s_witness_is_taken_from_its_directory_after_a_run(tmp_path):
     spec = REGISTRY["iekke"].witness
     assert components.result_files_patterns(spec) == ["witness.yml"]
     assert components.witness_files_in(spec, str(tmp_path)) == [str(tmp_path / "witness.yml")]
-
-
-# --- the test conf conf/svcomp27-iekke.json ----------------------------------------
-
-def test_the_iekke_conf_runs_iekke_alone_first_in_every_property_in_the_first_verdict_mode():
-    strategies = config.load_strategies(IEKKE_CONF, REGISTRY)
-
-    assert set(strategies) == {"no-data-race", "unreach-call", "no-overflow", "valid-memsafety"}
-    for loaded in strategies.values():
-        assert loaded.first_verdict and loaded.witness_lint
-        assert loaded.phases[0].tools == ("iekke",)
-        assert loaded.cpu_time_limits["iekke"] == 600 and loaded.memory_limits["iekke"] == "90%"
-        assert loaded.bracket_of("iekke", "true") is not None and loaded.bracket_of("iekke", "false") is not None
-
-
-def test_the_archive_has_every_component_of_the_iekke_conf_but_sv_sanitizers():
-    archive, pool = download_tools_lock(ROOT)
-    names = {name for loaded in config.load_strategies(IEKKE_CONF, REGISTRY).values() for name in loaded.tools}
-
-    assert {REGISTRY[name].directory for name in names} - set(archive) == {"sv-sanitizers"}
-    assert "sv-sanitizers" in pool
-
-
-@pytest.mark.parametrize("rule", [
-    test_config.test_the_svcomp27_conf_gives_every_property_a_budget_below_the_competitions_900_s,
-    test_config.test_the_svcomp27_conf_limits_the_memory_of_each_tool_that_runs_until_the_budget,
-    test_config.test_the_svcomp27_conf_limits_the_memory_of_every_phase_1_tool,
-    test_config.test_the_svcomp27_conf_limits_the_memory_of_every_phase_to_95_percent,
-    test_config.test_the_svcomp27_conf_ends_every_phase_of_tools_with_cpu_time_limits_by_a_wall_time_limit,
-    test_config.test_the_svcomp27_conf_keeps_the_task_limits_of_every_phase_to_4096,
-], ids=lambda rule: rule.__name__.removeprefix("test_the_svcomp27_conf_"))
-def test_the_iekke_conf_keeps_the_rules_for_the_competition_s_limits(rule):
-    rule(REGISTRY, IEKKE_CONF_PATH)
-
-
-@pytest.fixture
-def fast(monkeypatch):
-    monkeypatch.setattr(strategy, "WAIT_SECONDS", 0.01)
-    monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
-    #As in test_first_verdict: not the CPU time of the session pytest runs in
-    monkeypatch.setattr(witnesslint, "run_cpu_seconds", lambda: 0.0)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("property_name", synthesized.PROPERTIES)
-def test_no_synthesized_verdicts_on_the_iekke_conf(property_name, tmp_path, monkeypatch, capsys, fast):
-    """The invariant of test_no_synthesized_verdicts.py on the strategies of the
-    iekke conf, 30 scenarios per property."""
-    monkeypatch.setitem(synthesized.CONFS, "svcomp27-iekke", IEKKE_CONF)
-    monkeypatch.setitem(synthesized.SCENARIOS, "svcomp27-iekke", synthesized.SCENARIOS_PER_PROPERTY // 2)
-    synthesized.test_a_definite_result_is_a_component_s_accepted_verdict_and_otherwise_unknown(
-        "svcomp27-iekke", property_name, tmp_path, monkeypatch, capsys, None)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("lint", [False, True], ids=["internal-check", "witnesslint"])
-@pytest.mark.parametrize("property_name", list(test_first_verdict.PROPERTY_FILES))
-def test_first_verdict_scenarios_on_the_iekke_conf(property_name, lint, tmp_path, monkeypatch, capsys, fast):
-    conf_strategy = {key: value for key, value in IEKKE_CONF["properties"][property_name].items()
-                     if key != "witnessLint"}
-    conf_strategy = test_first_verdict.scaled(conf_strategy, test_first_verdict.FV_THETA_WALL_SCALE)
-    test_first_verdict.check_scenarios(property_name, lambda _rng: conf_strategy,
-                                       f"iekke {property_name}" + (" lint" if lint else ""), lint,
-                                       tmp_path, monkeypatch, capsys)

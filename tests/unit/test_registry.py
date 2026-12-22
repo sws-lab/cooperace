@@ -134,24 +134,6 @@ def test_the_archive_lock_holds_the_components_of_the_default_conf_only():
     assert set(archive) == {REGISTRY[name].directory for name in names}
 
 
-def test_each_conf_variant_runs_components_of_the_lock_files_only():
-    """scripts/svcomp-dist.sh with CONF_VARIANT=NAME packs conf/svcomp27-NAME.json
-    and adds the components of tools-pool.txt that it runs; every such conf
-    runs only components of the two lock files. The only component one of
-    them adds is sv-sanitizers."""
-    archive, pool = download_tools.read_lock_files(ROOT / "tools.txt", ROOT / "tools-pool.txt")
-    variants = sorted((ROOT / "conf").glob("svcomp27-*.json"))
-    added = {}
-    for path in variants:
-        conf = json.loads(path.read_text())
-        names = {name for strategy in config.load_strategies(conf, REGISTRY).values() for name in strategy.tools}
-        directories = {REGISTRY[name].directory for name in names}
-        assert directories <= set(archive) | set(pool), path.name
-        added[path.name] = directories - set(archive)
-
-    assert set().union(*added.values()) == {"sv-sanitizers"}
-
-
 def test_read_component_versions_ignores_further_keys(tmp_path):
     path = tmp_path / OPTIONS_FILE
     path.write_text(json.dumps({"goblint": {"doi": "d", "version": "v", "options": ["-a"], "later": {}}}))

@@ -93,7 +93,7 @@ def masks(D):
 
 def build_conf(D, s):
     """A schedule as a CoOpeRace build conf: the emitted conf with "witnessLint": true after "firstVerdict" in every
-    property, as conf/svcomp27-fv-theta.json has it."""
+    property, as conf/svcomp27.json has it."""
     props = {}
     for p in D.P:
         e = D.emit(p, s[p])
