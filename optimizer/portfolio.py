@@ -58,6 +58,8 @@ class Problem:
     ident: dict = field(default_factory=dict)
     min_cap: float = 15.0
     prov: dict = field(default_factory=dict)   # build.provenance: table, manifest, task list, implementation, ...
+    prep: dict = field(default_factory=dict, repr=False)      # (property, fold) -> fastcore.Prepared, per process
+    servers: dict = field(default_factory=dict, repr=False)   # (property, fold) -> leanengine.Server, per process
 
     def mask(self, p, fold, part="train"):
         d = self.props[p]
@@ -135,37 +137,31 @@ def _instance(eng, P, p, tools, cols):
                 d.OK[idx][:, cols], {t: d.opts[t] for t in tools}, min_cap=P.min_cap)
 
 
-_PREP = {}
-
-
 def _prepared(P, p, fold):
-    """fastcore.Prepared over every usable tool of p (per process, per problem, property and fold)."""
-    k = (id(P), p, fold)
-    if k not in _PREP:
+    """fastcore.Prepared over every usable tool of p (per process, property and fold)."""
+    k = (p, fold)
+    if k not in P.prep:
         import fastcore
         d = P.props[p]
-        _PREP[k] = fastcore.Prepared(_instance(core, P, p, [t for t in d.tools if d.opts.get(t)], P.mask(p, fold)),
-                                     cache=32)
-    return _PREP[k]
-
-
-_SERV = {}
+        P.prep[k] = fastcore.Prepared(_instance(core, P, p, [t for t in d.tools if d.opts.get(t)], P.mask(p, fold)),
+                                      cache=32)
+    return P.prep[k]
 
 
 def _server(P, p, fold):
-    """leanengine.Server over every usable tool of p (per process, per problem, property and fold)."""
-    k = (id(P), p, fold)
-    if k not in _SERV:
+    """leanengine.Server over every usable tool of p (per process, property and fold)."""
+    k = (p, fold)
+    if k not in P.servers:
         import leanengine
         d = P.props[p]
-        _SERV[k] = leanengine.Server(_instance(core, P, p, [t for t in d.tools if d.opts.get(t)], P.mask(p, fold)))
-    return _SERV[k]
+        P.servers[k] = leanengine.Server(_instance(core, P, p, [t for t in d.tools if d.opts.get(t)], P.mask(p, fold)))
+    return P.servers[k]
 
 
-def _close_servers():
-    for s in _SERV.values():
+def _close_servers(P):
+    for s in P.servers.values():
         s.close()
-    _SERV.clear()
+    P.servers.clear()
 
 
 def _solve(job, P=None, eng=None):
@@ -202,7 +198,7 @@ def _init_worker(engine):
     global _ENG
     _ENG = _engine(engine)
     import atexit
-    atexit.register(_close_servers)
+    atexit.register(_close_servers, _P)
 
 
 def slowest_model(d, p="", models=()):
@@ -403,7 +399,7 @@ class Evaluator:
     def close(self):
         if self.pool is not None:
             self.pool.close(); self.pool.join(); self.pool = None
-        _close_servers()
+        _close_servers(self.P)
 
 
 # ------------------------------------------------------------------ outer search

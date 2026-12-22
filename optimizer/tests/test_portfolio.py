@@ -141,6 +141,16 @@ def test_engines_same_curve(seed, engines):
     assert out[engines[0]] == out[engines[1]]
 
 
+def test_each_problem_has_its_own_prepared_data(monkeypatch):
+    # The id of a problem that was freed can become that of a later one: here every id is the same
+    monkeypatch.setattr(PF, "id", lambda _: 0, raising=False)
+    for seed in range(4):
+        P = random_problem(seed, k=7)
+        for p, d in P.props.items():
+            job = (p, [t for t in d.tools if d.opts.get(t)], None, (), 60, None)
+            assert PF._solve(job, P, PF._engine("fast"))["value"] == pytest.approx(PF._solve(job, P, PF.core)["value"])
+
+
 @pytest.mark.parametrize("engine", ["fast", "lean"])
 def test_engine_jobs(engine):
     if engine == "lean" and not _lean_available():
