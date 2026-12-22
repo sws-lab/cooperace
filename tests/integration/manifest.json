@@ -522,7 +522,7 @@
    "validator": "uautomizer-correctness",
    "origin": "c/goblint-regression/13-privatized_66-mine-W-init_true.yml",
    "license": "MIT",
-   "purpose": "ULTIMATE GemCutter answers true in 18 s (8 to 11 s on goblint) with an invariant_set witness that ULTIMATE Automizer's correctness validator confirms. The unreach-call hand-over task (check 8): in svcomp27 Goblint ends in unknown after 0.6 s and sv-sanitizers reaches its CPU-time limit of 30 s in phase 1, and GemCutter answers true in phase 2. Dartagnan and Deagle also answer true, which svcomp27 does not accept from them.",
+   "purpose": "ULTIMATE GemCutter answers true in 18 s with an invariant_set witness that ULTIMATE Automizer's correctness validator confirms. The unreach-call hand-over task (check 8): in svcomp27 Goblint ends in unknown after 0.6 s and sv-sanitizers reaches its CPU-time limit of 30 s in phase 1, and GemCutter answers true in phase 2. Dartagnan and Deagle also answer true, which svcomp27 does not accept from them.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",

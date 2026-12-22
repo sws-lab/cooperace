@@ -124,7 +124,7 @@ _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 # a 14 MB witness took 4 to 5 s with libyaml and a sleeping thread woke 5 s
 # late, and a 71 MB one took 33 s. Below this, the check takes about 0.25 s
 # with libyaml and 1.6 s with the Python loader; the witnesses of the
-# components are far smaller (at most 44 KB in the E7 sweep).
+# components are far smaller (at most 44 KB on 179 tasks).
 IN_PROCESS_BYTES = 1 << 20
 
 # Seconds the check in a process of its own may take at most; a file whose

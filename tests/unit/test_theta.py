@@ -8,14 +8,13 @@ memory limit (ComponentSpec.gets_memory_limit), the status that BenchExec's
 theta module gives its real output and which of those CoOpeRace accepts, and
 which of its witness files count.
 
-tests/unit/theta-output holds (as .out files) the output of Theta 8.10.1 (24128717), run alone with
-BenchExec 4e89886c's theta module in the competition image user:2027
-(5235ed22) at the pre-run's limits (3 GB, 1 core) on goblint, 16 November
-2026, from the line after BenchExec's header. tests/unit/witnesses/theta holds
-the witness.yml each of those runs wrote, unchanged. Each file is named
-<task>.<property>.<verdict>. No component is run here: the version that
-the theta module's cmdline asks the tool for is set on the tool-info
-object."""
+tests/unit/theta-output holds (as .out files) the output of Theta 8.10.1
+(24128717), run alone with BenchExec's theta module in the competition image
+user:2027 at the pre-run's limits (3 GB, 1 core), from the line after
+BenchExec's header. tests/unit/witnesses/theta holds the witness.yml each of
+those runs wrote, unchanged. Each file is named <task>.<property>.<verdict>.
+No component is run here: the version that the theta module's cmdline asks the
+tool for is set on the tool-info object."""
 import subprocess
 from pathlib import Path
 

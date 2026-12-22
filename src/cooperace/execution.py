@@ -75,9 +75,9 @@ _CLONE_LOCK = threading.Lock()
 
 def guard_clone() -> None:
     """Keeps the start of a BenchExec container from deadlocking CoOpeRace's
-    process, as it did in two test runs of E7 in the competition image
-    (Python 3.14), which then ended by the wall-time limit without a verdict
-    and without one more line of output.
+    process, as it did in two test runs in the competition image (Python
+    3.14), which then ended by the wall-time limit without a verdict and
+    without one more line of output.
 
     RunExecutor makes the container with clone(), which
     benchexec.container.execute_in_namespace calls through ctypes between

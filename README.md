@@ -232,11 +232,11 @@ scripts/component-smoke.py all --tools-list tools.txt tools-pool.txt --archive r
 scripts/component-smoke.py report <run directory>               # evaluate a run again
 ```
 
-It needs `--work` (archives and runs), `--lane` (a directory with `svb/`, an sv-benchmarks checkout, and
-`latest/benchexec`, a BenchExec checkout), `--lane-wrapper` (a directory with a `container.sh` whose `IMG=`
-line pins the competition image and a `benchexec-launcher` mounted as `/usr/bin/benchexec`) and, for
-WitnessLint, `--witnesslint` (its unpacked archive); each also from the environment (`COMPONENT_SMOKE_WORK`,
-`COOPERACE_LANE`, `COOPERACE_LANE_WRAPPER`, `WITNESSLINT_DIR`). `--fm-tools-dir` reads fm-tools from a
+It needs `--work` (archives and runs), `--svb` (an sv-benchmarks checkout), `--benchexec` (a BenchExec
+checkout), `--wrapper` (a directory with a `container.sh` whose `IMG=` line pins the competition image and a
+`benchexec-launcher` mounted as `/usr/bin/benchexec`) and, for WitnessLint, `--witnesslint` (its unpacked
+archive); each also from the environment (`COMPONENT_SMOKE_WORK`, `COMPONENT_SMOKE_SVB`,
+`COMPONENT_SMOKE_BENCHEXEC`, `COMPONENT_SMOKE_WRAPPER`, `WITNESSLINT_DIR`). `--fm-tools-dir` reads fm-tools from a
 checkout with full history (for the commits of `tools-unlisted.txt`) instead of its main branch.
 
 For each archive it:

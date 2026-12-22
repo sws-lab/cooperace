@@ -135,9 +135,6 @@ def test_budget_expiry_after_the_window_keeps_deagle_s_true(run):
     assert (result, decider) == ("true", "Deagle")
 
 
-# --- added by the review of 16 November 2026 ----------------------------------------------------------------
-
-
 def test_a_false_of_gemcutter_before_deagle_s_true_is_delivered(run):
     #GemCutter vetoes first; Deagle keeps running for a witness that would come first, then answers true
     result, decider, out, _took = run({"Deagle": (0.4, "true", None), GEMCUTTER: (0.05, DEREF, "passing")})

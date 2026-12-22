@@ -367,14 +367,14 @@ def test_new_version_creates_a_draft_and_deletes_the_inherited_file(tmp_path, mo
 
 
 def test_an_inherited_file_of_another_name_is_deleted_too(tmp_path, monkeypatch, capsys):
-    with StubZenodo(depositions={10: dep("done", 9, {"E8-default.zip": OLD})}) as stub:
+    with StubZenodo(depositions={10: dep("done", 9, {"cooperace-default.zip": OLD})}) as stub:
         run_upload(monkeypatch, tmp_path, stub, "--new-version", record_id="10")
     assert stub.deps[11]["files"] == {"cooperace.zip": md5(CONTENT)}
-    assert "Deleted 'E8-default.zip'" in capsys.readouterr().out
+    assert "Deleted 'cooperace-default.zip'" in capsys.readouterr().out
 
 
 def test_the_archive_is_uploaded_as_cooperace_zip_whatever_its_local_name(tmp_path, monkeypatch, capsys):
-    local_name = "E8-svcomp27-default-42d6c9a.zip"
+    local_name = "cooperace-svcomp27-default.zip"
     with StubZenodo(depositions=published_record()) as stub:
         run_upload(monkeypatch, tmp_path, stub, "--new-version", record_id="10", local_name=local_name)
         # A second run finds the archive already there under that name.
@@ -388,7 +388,7 @@ def test_the_archive_is_uploaded_as_cooperace_zip_whatever_its_local_name(tmp_pa
 
 def test_upload_name_overrides_the_name_on_zenodo(tmp_path, monkeypatch, capsys):
     with StubZenodo() as stub:
-        run_upload(monkeypatch, tmp_path, stub, "--upload-name", "other.zip", local_name="E8.zip")
+        run_upload(monkeypatch, tmp_path, stub, "--upload-name", "other.zip", local_name="local.zip")
     assert stub.deps[1]["files"] == {"other.zip": md5(CONTENT)}
 
 
@@ -483,7 +483,7 @@ def test_the_published_record_is_checked_for_one_file(tmp_path, monkeypatch, cap
 
 
 def test_the_second_run_names_the_draft_and_leaves_its_metadata(tmp_path, monkeypatch, capsys):
-    archive = tmp_path / "E8.zip"
+    archive = tmp_path / "local.zip"
     archive.write_bytes(CONTENT)
     with StubZenodo(depositions=published_record()) as stub:
         run_main(monkeypatch, stub, "--record-id", "10", "--new-version", "--file", str(archive))

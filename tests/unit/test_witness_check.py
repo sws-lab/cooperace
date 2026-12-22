@@ -163,7 +163,7 @@ def test_a_correctness_witness_of_2_0_to_2_3_passes_for_a_true_of_unreach_call()
                             "no-overflow", "true")
 
 
-# Goblint svcomp27's witnesses for a true (notebook finding 1020-imp-true-witness-2027):
+# Goblint svcomp27's witnesses for a true:
 # with witness.yaml.entry-types ["ghost_instrumentation"], one ghost_instrumentation
 # entry of format 2.1 (WitnessLint 2.3 accepts it); with its default options, the same
 # entry beside an invariant_set entry of format 2.0 (WitnessLint 2.3 rejects the mixed

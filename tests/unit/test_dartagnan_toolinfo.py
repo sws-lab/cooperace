@@ -7,8 +7,7 @@
 Dartagnan 10.5281/zenodo.24134559 in the SV-COMP 2027 pre-run, except that
 a plain "false" is "ERROR". The outputs are the closing lines of Dartagnan
 svcomp27 (10.5281/zenodo.23897433, Dat3M 05d5bdf; 23263361, 6b3b464, prints
-the same) on sv-benchmarks tasks, run on goblint on 8 November 2026; the
-result rules are the same in e7b7d4a4 as in fbd04593."""
+the same) on sv-benchmarks tasks."""
 import subprocess
 
 import pytest

@@ -99,20 +99,19 @@ _ULTIMATE_WITNESS = WitnessSpec("run", ("--witness-dir", "{dir}"), ("witness.yml
 
 # The task limit of a component (ComponentSpec.task_limit): the most tasks,
 # processes and threads together, that its run may have at once, the pids.max
-# of its cgroup. Measured on goblint at 1 and 2 cores (pids.peak of each
-# component's cgroup, E8 reproduction): GemCutter at most 48 tasks, Dartagnan
-# 12, Deagle 8, Goblint 7, IKOS-ConC 5; a JVM's own threads grow with the
-# cores it sees, to a few hundred on a large machine. sv-sanitizers, SAF and
-# iekke run the task's program, whose threads count as their tasks
-# (PROGRAM_TASK_LIMIT): some programs create threads without bound
-# (pthread-lp64-twins/sssc12-2-lp64 reached 13,540 tasks in one run of
-# sv-sanitizers in E7), pthread-lit/sssc12 reached 402, and
-# goblint-regression/28-race_reach_84, which creates 30,000 short-lived
-# threads, 165. The limits of the components that run at the same time add up
-# to at most 4096 tasks in every phase of every conf in conf/ (a test checks
-# it), so that within a
-# run limited to 5000 tasks (README.md, "Running CoOpeRace by hand")
-# CoOpeRace itself keeps 900 even when every component reaches its limit.
+# of its cgroup. Measured at 1 and 2 cores (pids.peak of each component's
+# cgroup): GemCutter at most 48 tasks, Dartagnan 12, Deagle 8, Goblint 7,
+# IKOS-ConC 5; a JVM's own threads grow with the cores it sees, to a few
+# hundred on a large machine. sv-sanitizers, SAF and iekke run the task's
+# program, whose threads count as their tasks (PROGRAM_TASK_LIMIT): some
+# programs create threads without bound (pthread-lp64-twins/sssc12-2-lp64
+# reached 13,540 tasks in one run of sv-sanitizers), pthread-lit/sssc12
+# reached 402, and goblint-regression/28-race_reach_84, which creates 30,000
+# short-lived threads, 165. The limits of the components that run at the same
+# time add up to at most 4096 tasks in every phase of every conf in conf/ (a
+# test checks it), so that within a run limited to 5000 tasks (README.md,
+# "Running CoOpeRace by hand") CoOpeRace itself keeps 900 even when every
+# component reaches its limit.
 TASK_LIMIT = 1024
 PROGRAM_TASK_LIMIT = 2048
 
@@ -238,11 +237,11 @@ REGISTRY = {spec.name: spec for spec in (
     #delivered) there for a false and for a true of unreach-call and no-overflow (none for a
     #true of no-data-race); the archive ships neither. BenchExec's theta module passes the
     #run's memory limit as --memlimit, so CoOpeRace passes the component's (gets_memory_limit)
-    #and the command line has the competition's form. Observed on goblint (16 November 2026)
-    #with and without CoOpeRace: theta-start.sh starts the portfolio's JVM with -Xmx14210m and
-    #the portfolio runs each configuration in a child JVM with -Xmx1420m, whatever --memlimit
-    #says. The portfolio's time slices are fixed (they assume the 900 s of the competition); a
-    #CPU-time limit of CoOpeRace's ends it early.
+    #and the command line has the competition's form. With and without CoOpeRace,
+    #theta-start.sh starts the portfolio's JVM with -Xmx14210m and the portfolio runs each
+    #configuration in a child JVM with -Xmx1420m, whatever --memlimit says. The portfolio's
+    #time slices are fixed (they assume the 900 s of the competition); a CPU-time limit of
+    #CoOpeRace's ends it early.
     ComponentSpec("Theta", "benchexec.tools.theta", "theta",
                   witness=WitnessSpec("component", (), ("witness.yml",)), gets_memory_limit=True),
     #SAF svcomp27 (0.1.0, 10.5281/zenodo.24267653): bin/saf verify writes its witness to --witness,

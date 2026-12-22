@@ -9,12 +9,11 @@ which of those CoOpeRace accepts, and which of its witness files count.
 
 tests/unit/saf-output holds (as .out files) what SAF svcomp27
 (10.5281/zenodo.24267653) printed inside CoOpeRace, between "---SAF logs---"
-and "---end of SAF logs---", in the competition image user:2027 (5235ed22) at
-the pre-run's limits (3 GB, 1 core) on goblint, 18 November 2026
-(scripts/component-smoke.py). tests/unit/witnesses/saf holds the witness.yml
-of three of those runs, and two that SAF wrote on goblint outside a container
-(no-data-race: in the container its TSan replay confirms no race), unchanged.
-Each file is named <task>.<property>.<verdict>. No component is run here."""
+and "---end of SAF logs---", in the competition image user:2027 at the
+pre-run's limits (3 GB, 1 core; scripts/component-smoke.py).
+tests/unit/witnesses/saf holds the witness.yml of three of those runs, and two
+that SAF wrote outside a container (no-data-race: in the container its TSan
+replay confirms no race), unchanged. Each file is named <task>.<property>.<verdict>. No component is run here."""
 from pathlib import Path
 
 import pytest

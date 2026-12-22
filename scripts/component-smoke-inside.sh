@@ -34,7 +34,7 @@ cp -a /in/root /home/cwd/bin/cooperace && rmdir "/home/cwd/bin/cooperace/tools/$
   && cp -a /in/tool "/home/cwd/bin/cooperace/tools/$COMPONENT" || { echo "cannot copy the tool directory" > /out/environment.txt; exit 3; }
 # An unpacked archive without the record of download-tools.py gets it in the copy
 [ -e "/home/cwd/bin/cooperace/tools/$COMPONENT/.doi" ] || echo "$DOI" > "/home/cwd/bin/cooperace/tools/$COMPONENT/.doi"
-# As the lane's inside.sh: the files belong to the user who runs BenchExec, as where SV-COMP unpacks an
+# The files belong to the user who runs BenchExec, as where SV-COMP unpacks an
 # archive (Deagle's archive has a top directory of mode 0700, which BenchExec's user namespace could not read)
 chown -R "$(id -u):$(id -g)" /home/cwd
 cd /home/cwd/bin/cooperace || exit 3

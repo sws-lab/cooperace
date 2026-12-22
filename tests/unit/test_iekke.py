@@ -12,10 +12,9 @@ rules for the competition's limits, the invariant that no verdict is
 synthesized, and the first-verdict scenarios.
 
 tests/unit/iekke-output holds (as .out files) the output of iekke 24279954 run
-by CoOpeRace (conf/svcomp27-iekke.json limits, BenchExec 4e89886c in the
-competition image user:2027 5235ed22, 3 GB, 1 core) on goblint, 18 November
-2026, and tests/unit/witnesses/iekke the witness.yml each of those runs wrote,
-unchanged. Each file is named <task>.<property>.<verdict>. No component is
+by CoOpeRace (conf/svcomp27-iekke.json limits, in the competition image
+user:2027, 3 GB, 1 core), and tests/unit/witnesses/iekke the witness.yml each
+of those runs wrote, unchanged. Each file is named <task>.<property>.<verdict>. No component is
 run here: the version that the iekke module asks the tool for is set on the
 tool-info object."""
 import json

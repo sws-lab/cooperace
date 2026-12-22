@@ -53,8 +53,8 @@ The usual upload takes two runs.  The first makes the draft of the next
 version of the published record 123456 and uploads the archive to it as
 cooperace.zip; the second, after the draft has been checked on Zenodo,
 publishes that draft, named by the ID the first run printed:
-    python scripts/sv-comp/upload-zenodo.py --record-id 123456 --new-version --file dist/E8-default-42d6c9a.zip
-    python scripts/sv-comp/upload-zenodo.py --record-id <draft ID> --publish --file dist/E8-default-42d6c9a.zip
+    python scripts/sv-comp/upload-zenodo.py --record-id 123456 --new-version --file dist/cooperace.zip
+    python scripts/sv-comp/upload-zenodo.py --record-id <draft ID> --publish --file dist/cooperace.zip
 The second run finds the archive in the draft, sends nothing and leaves the
 draft's metadata as it is.
 

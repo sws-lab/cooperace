@@ -16,7 +16,7 @@ RESULTS_DIR=$THIS_DIR/results
 DARTAGNAN_DIR=$THIS_DIR/tools/dartagnan
 GOBLINT_DIR=$THIS_DIR/tools/goblint
 
-PARALLEL=6  # The limiting factor is RAM (32 on the server); 6 * 4Gb is okay for experiments
+PARALLEL=6  # The limiting factor is RAM; 6 * 4Gb is okay for experiments
 
 # read-only and overlay dirs for Value too large for defined data type workaround
 BENCHEXEC=(benchexec --read-only-dir / --overlay-dir . --overlay-dir /home --outputpath "$RESULTS_DIR" --numOfThreads "$PARALLEL")

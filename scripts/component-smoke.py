@@ -823,7 +823,7 @@ def build_root(run_dir: Path, tree: Path, archive: Archive, spec, conf: dict, pr
 
 
 def image_of(wrapper: Path) -> str:
-    """The image that the lane's container.sh pins (IMG=...)."""
+    """The image that container.sh in `wrapper` pins (IMG=...)."""
     match = re.search(r"^IMG=(\S+)", (wrapper / "container.sh").read_text(), re.M)
     if not match:
         raise SmokeError(f"{wrapper}/container.sh pins no image (IMG=)")
@@ -833,8 +833,7 @@ def image_of(wrapper: Path) -> str:
 def docker_run(args, run_dir: Path, root: Path, archive: Archive, tasks: list[dict]) -> None:
     """Runs the tasks in the competition image, one at a time, with a
     deadline: the inside script, then WitnessLint is run by lint_witnesses."""
-    lane = Path(args.lane)
-    wrapper = Path(args.lane_wrapper)
+    wrapper = Path(args.wrapper)
     out = run_dir / "out"
     out.mkdir()
     (run_dir / "smoke").mkdir()
@@ -852,8 +851,7 @@ def docker_run(args, run_dir: Path, root: Path, archive: Archive, tasks: list[di
     command = ["docker", "run", "--rm", "--name", name, "--privileged", "--cpuset-cpus", args.cpus,
                "--memory", memory, "--memory-swap", memory,
                "--tmpfs", f"/home/cwd:exec,size={tmpfs_mb}m",
-               "-v", f"{lane / 'svb'}:/home/cwd/sv-benchmarks:ro",
-               "-v", f"{lane / 'latest' / 'benchexec'}:/in/benchexec-src:ro",
+               "-v", f"{args.svb}:/home/cwd/sv-benchmarks:ro", "-v", f"{args.benchexec}:/in/benchexec-src:ro",
                "-v", f"{root}:/in/root:ro", "-v", f"{archive.directory}:/in/tool:ro",
                "-v", f"{run_dir / 'smoke'}:/smoke:ro", "-v", f"{out}:/out",
                "-v", f"{wrapper / 'benchexec-launcher'}:/usr/bin/benchexec:ro",
@@ -877,7 +875,6 @@ def lint_witnesses(args, run_dir: Path, items: list[tuple[str, str, str]]) -> di
     --witnesslint."""
     if not items or not args.witnesslint:
         return {}
-    lane = Path(args.lane)
     lint_dir = run_dir / "lint"
     lint_dir.mkdir(exist_ok=True)
     script = lint_dir / "lint.sh"
@@ -891,8 +888,8 @@ def lint_witnesses(args, run_dir: Path, items: list[tuple[str, str, str]]) -> di
                      f"echo $? > /lintout/{number}.exit")
     script.write_text("\n".join(lines) + "\n")
     command = ["docker", "run", "--rm", "--memory", "1g", "--cpuset-cpus", args.cpus,
-               "-v", f"{args.witnesslint}:/lint:ro", "-v", f"{lane / 'svb'}:/svb:ro",
-               "-v", f"{lint_dir}:/lintout", *mounts, image_of(Path(args.lane_wrapper)), "bash", "/lintout/lint.sh"]
+               "-v", f"{args.witnesslint}:/lint:ro", "-v", f"{args.svb}:/svb:ro",
+               "-v", f"{lint_dir}:/lintout", *mounts, image_of(Path(args.wrapper)), "bash", "/lintout/lint.sh"]
     subprocess.run(command, capture_output=True, timeout=60 + 60 * len(items), check=False)
     codes = {}
     for number, (witness, _kind, _program) in enumerate(items):
@@ -977,7 +974,7 @@ def report(args, run_dir: Path) -> int:
     components, config, witnesses = load_cooperace(tree)
     conf = json.loads(Path(meta.get("conf", tree / "conf" / "svcomp27.json")).read_text())
     spec = components.REGISTRY[meta["conf_name"]]
-    svb = Path(args.lane) / "svb" if getattr(args, "lane", None) else None
+    svb = Path(args.svb) if getattr(args, "svb", None) else None
     tool_dir = f"/home/cwd/bin/cooperace/tools/{meta['component']}"
     rows, failures_all = [], []
     if Path(meta["directory"]).is_dir():
@@ -1275,10 +1272,13 @@ def main() -> int:
                                       "(default: conf/svcomp27.json of --cooperace)")
         p.add_argument("--work", default=os.environ.get("COMPONENT_SMOKE_WORK"),
                        help="directory for archives and runs (env COMPONENT_SMOKE_WORK)")
-        p.add_argument("--lane", default=os.environ.get("COOPERACE_LANE"),
-                       help="directory with svb/ (sv-benchmarks) and latest/benchexec (env COOPERACE_LANE)")
-        p.add_argument("--lane-wrapper", default=os.environ.get("COOPERACE_LANE_WRAPPER"),
-                       help="directory with the lane's container.sh (image pin) and benchexec-launcher")
+        p.add_argument("--svb", default=os.environ.get("COMPONENT_SMOKE_SVB"),
+                       help="sv-benchmarks checkout (env COMPONENT_SMOKE_SVB)")
+        p.add_argument("--benchexec", default=os.environ.get("COMPONENT_SMOKE_BENCHEXEC"),
+                       help="BenchExec checkout (env COMPONENT_SMOKE_BENCHEXEC)")
+        p.add_argument("--wrapper", default=os.environ.get("COMPONENT_SMOKE_WRAPPER"),
+                       help="directory with container.sh, whose IMG= line pins the competition image, and "
+                            "benchexec-launcher (env COMPONENT_SMOKE_WRAPPER)")
         p.add_argument("--witnesslint", default=os.environ.get("WITNESSLINT_DIR"),
                        help="unpacked WitnessLint (witnesslinter.py); without it no lint")
         p.add_argument("--fm-tools-dir", help="fm-tools checkout (default: fm-tools main on gitlab.com)")
@@ -1317,8 +1317,9 @@ def main() -> int:
     args.cores = args.cores or args.cpus
     if args.command == "report":
         return report(args, Path(args.run_dir))
-    if not args.work or (not args.static_only and not (args.lane and args.lane_wrapper)):
-        parser.error("--work, and for runs --lane and --lane-wrapper, are needed (or their environment variables)")
+    if not args.work or (not args.static_only and not (args.svb and args.benchexec and args.wrapper)):
+        parser.error("--work, and for runs --svb, --benchexec and --wrapper, are needed (or their environment "
+                     "variables)")
     if args.command == "run":
         return smoke(args, args.component, args.archive)
     return run_all(args)
