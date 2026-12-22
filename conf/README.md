@@ -9,14 +9,13 @@ table.
 
 | file | mode | what it is |
 |---|---|---|
-| `svcomp27-opt-g5-o8saf-iekke-readmit.json` | first verdict | the conf submitted to SV-COMP 2027: the optimum for the SV-COMP 2027 pre-run table with caps on a 5-second grid, eight components (all but sv-sanitizers) |
+| `svcomp27.json` | first verdict | the default conf, submitted to SV-COMP 2027 ([below](#the-default-conf-confsvcomp27json)): the optimum for the SV-COMP 2027 pre-run table with caps on a 5-second grid, eight components (all but sv-sanitizers) |
 | `svcomp27-opt-o8saf-iekke-readmit.json` | first verdict | the optimum for the same table and components without the grid |
 | `svcomp27-fv-final-nosaf.json`, `-saf`, `-saf-readmit`, `-saf-iekke`, `-saf-readmit-iekke` | first verdict | optimizer confs on an earlier pre-run table; the names say whether SAF and iekke run and whether the excluded verdicts are re-admitted |
-| `svcomp27-fv-theta.json` | first verdict | the six default components and Theta, one per phase |
+| `svcomp27-fv-theta.json` | first verdict | seven components (all but SAF and iekke), one per phase |
 | `svcomp27-saf.json`, `svcomp27-iekke.json` | first verdict | test confs: SAF or iekke alone first in every property, then a schedule of the other components |
 | `svcomp27-all9.json` | first verdict | a packaging test conf that runs all nine components |
-| `svcomp27.json` | brackets | the launcher's default conf ([below](#the-default-conf-confsvcomp27json)) |
-| `svcomp27-theta.json` | brackets | Theta alone first in every property, then the phases of `svcomp27.json` |
+| `svcomp27-theta.json` | brackets | Theta alone first in every property, then the phases of the [example of the bracket mode](#an-example-of-the-mode) |
 | `witnesses.json` | | not a conf: the witness table ([below](#the-witness-table-confwitnessesjson)); `witness-modes/strict.json` is its strict form |
 
 The rules for the competition's limits are tested on every conf (`tests/unit/test_config.py`), and the components each
@@ -27,14 +26,32 @@ conf runs in `tests/unit/test_registry.py`.
 `./cooperace` reads the conf given with `--conf`, a path relative to the working directory; without it, it reads
 `conf/svcomp27.json` from its own directory.
 
-The SV-COMP archive carries one conf as its `conf/svcomp27.json`: `make svcomp CONF_VARIANT=NAME`
-(`../scripts/svcomp-dist.sh`) packs `conf/svcomp27-NAME.json` in its place, packs the components of `tools-pool.txt`
-that it runs, and ends the archive's `VERSION` with `conf-NAME`. The build accepts only a submission conf
-(`../scripts/sv-comp/submission-conf.py`): every property in the first-verdict mode, no `vetoWindows`, and every
+The SV-COMP archive (`make svcomp`, `../scripts/svcomp-dist.sh`) carries the same conf and the components of
+`tools.txt`. `CONF_VARIANT=NAME` packs `conf/svcomp27-NAME.json` in its place, packs the components of
+`tools-pool.txt` that it runs, and ends the archive's `VERSION` with `conf-NAME`. The build accepts only a submission
+conf (`../scripts/sv-comp/submission-conf.py`): every property in the first-verdict mode, no `vetoWindows`, and every
 component bounded by a CPU-time limit or by the wall-time limit of its last phase. `ALLOW_BRACKET_CONF=1` builds an
-archive with a conf of the bracket mode for comparison; its `VERSION` ends in `bracket-conf`. The archive submitted
-to SV-COMP 2027 runs `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json` (`CONF_VARIANT=opt-g5-o8saf-iekke-readmit`).
-Theta's fm-tools entry needs `libgomp1`, so the fm-tools entry of an archive whose conf runs Theta lists it.
+archive with a conf of the bracket mode for comparison; its `VERSION` ends in `bracket-conf`.
+
+## The default conf: `conf/svcomp27.json`
+
+The conf submitted to SV-COMP 2027 is in the [first-verdict mode](#the-first-verdict-mode), with `witnessLint`. Every
+phase runs one component with 90% of the run's memory, the CPU-time limit below and a wall-time limit of 1.5 times
+that plus 15 s. The CPU-time limits of a property add up to more than the run's budget of 870 s, which ends the
+schedule: a component near the end gets what the ones before it left.
+[`../derivations/svcomp27/`](../derivations/svcomp27/README.md) computes the order, the limits and the accepted
+verdicts from the pre-run table.
+
+| Property | Components in the order they run, each with its CPU-time limit in seconds |
+|---|---|
+| no-data-race | IKOS-ConC 25, Deagle 105, Goblint 15 (`true` only), ULTIMATE GemCutter 15, Dartagnan 645, Theta 60, iekke 485 |
+| unreach-call | iekke 105, Deagle 265, Theta 80, ULTIMATE GemCutter 315, Goblint 15 (`true` only), Dartagnan 210 |
+| no-overflow | Theta 20, iekke 285, SAF 15, ULTIMATE GemCutter 330, Dartagnan 205, Goblint 15 (`true` only), Deagle 20 |
+| valid-memsafety | Goblint 15 (`true` only), SAF 15 (`true` only), Theta 370, Deagle 30, ULTIMATE GemCutter 415, Dartagnan 105, iekke 490 |
+
+`ignoreIfCalls` drops Deagle's answers where the program calls a barrier function, `pthread_once` or
+`pthread_mutexattr_settype`, which its library model does not model; Dartagnan's in no-data-race and unreach-call where
+it calls a barrier function; and Dartagnan's `true` in no-data-race where it calls `pthread_mutexattr_settype`.
 
 ## The format
 
@@ -92,9 +109,9 @@ Both limits can be given for any tool of the strategy they are in. In a conf, ea
 
 ## The task limit of every tool
 
-Every tool runs with a limit on its tasks, its processes and threads together: the `pids.max` of the cgroup of the tool's `RunExecutor` run. It is not a key of the conf, which cannot change it: it is the `task_limit` of the tool's entry in the registry (`REGISTRY` in `src/cooperace/components.py`), 1024 tasks (`TASK_LIMIT`) for every tool, and 2048 (`PROGRAM_TASK_LIMIT`) for sv-sanitizers, which runs the task's program: the program's threads are its tasks. Before a tool starts, CoOpeRace prints `Task limit of <tool>: <n> tasks`. When the tool has reached its limit, none of its processes can create another process or thread (`fork` and `pthread_create` fail with `EAGAIN`); nothing is killed, and the tool's status is whatever it makes of that. The other tools and CoOpeRace keep their tasks.
+Every tool runs with a limit on its tasks, its processes and threads together: the `pids.max` of the cgroup of the tool's `RunExecutor` run. It is not a key of the conf, which cannot change it: it is the `task_limit` of the tool's entry in the registry (`REGISTRY` in `src/cooperace/components.py`), 1024 tasks (`TASK_LIMIT`) for every tool, and 2048 (`PROGRAM_TASK_LIMIT`) for sv-sanitizers, SAF and iekke, which run the task's program: the program's threads are their tasks. Before a tool starts, CoOpeRace prints `Task limit of <tool>: <n> tasks`. When the tool has reached its limit, none of its processes can create another process or thread (`fork` and `pthread_create` fail with `EAGAIN`); nothing is killed, and the tool's status is whatever it makes of that. The other tools and CoOpeRace keep their tasks.
 
-The limit is there for programs that create threads without bound (`while (1) pthread_create(...)`): the competition's BenchExec options set no task limit of the run, so without it those tasks come out of whatever limit the machine has, which every run on the machine shares. The limits of the tools of each phase of `svcomp27.json` add up to at most 4096 (2048 + 1024 + 1024 in phase 1 of no-data-race), so that in a run limited to 5000 tasks, as in "Running CoOpeRace by hand" in [`../README.md`](../README.md), CoOpeRace keeps 900 tasks of its own when every tool reaches its limit; a test requires it of every phase.
+The limit is there for programs that create threads without bound (`while (1) pthread_create(...)`): the competition's BenchExec options set no task limit of the run, so without it those tasks come out of whatever limit the machine has, which every run on the machine shares. The limits of the tools of each phase of every conf here and of the integration suite's `bracket.json` add up to at most 4096, so that in a run limited to 5000 tasks, as in "Running CoOpeRace by hand" in [`../README.md`](../README.md), CoOpeRace keeps 900 tasks of its own when every tool reaches its limit; a test requires it of every phase.
 
 The limit needs the `pids` controller in the cgroup in which BenchExec makes the tools' cgroups, which BenchExec delegates to its runs where the machine has it. Where it is missing, or BenchExec cannot use it (under cgroups v1 a `pids` hierarchy that CoOpeRace may not write), the tools run without a task limit, and CoOpeRace prints `Task limit of <tool>: none (no pids cgroup controller found for <n> tasks)`. Where BenchExec refuses a tool's run with the limit all the same, before the tool starts (it cannot use the controller, or cannot write `pids.max`), the tool runs once more without the limit, after a line `CoOpeRace: running <executable> once more without its limit of <n> tasks: <BenchExec's reason>`, rather than end without a verdict.
 
@@ -179,9 +196,9 @@ A tool that cannot be started or stopped is given up. CoOpeRace runs each tool u
 
 `vetoWindows` maps one entry of `answers`, `"Name:true"` or `"Name:false"`, to a non-empty list of tools that can veto it. Each tool on the list must have an entry for the other verdict in a bracket above the named one. The bracket rules then keep the named answer waiting while the tool runs (rule 1 of "When a tool is stopped"), and the tool's answer overrides it. Each such tool must also have a CPU-time limit, which bounds the wait. This key adds only one rule. When the run's CPU-time budget stops a vetoing tool before it has ended, the window is not over. A decision that rests only on answers held so is then not delivered: CoOpeRace prints a line saying so and `CoOpeRace verdict: unknown`. A vetoing tool that ended in any other way holds nothing: by itself, by its own limits, by its phase's wall-time limit, by a hang guard, or by being stopped because no answer of it could matter. The verdict delivered is always the named tool's own answer; nothing is concluded from the vetoing tool's silence. If `ignoreIfCalls` drops the named entry, or a vetoing tool's entry for the other verdict, the window drops with it.
 
-## The default conf: `conf/svcomp27.json`
+### An example of the mode
 
-The launcher's default conf is in the bracket mode. In each property, phase 1 runs Goblint, trusted for `true`, with sv-sanitizers, trusted for `false`, in unreach-call and valid-memsafety, and IKOS-ConC, trusted for both verdicts, in no-data-race, each with a CPU-time limit of 30 s (IKOS-ConC 60 s) and a wall-time limit of the phase; the later phases run ULTIMATE GemCutter, Dartagnan or Deagle, most of them until the run's budget, each with a memory limit, and the limits of the components of one phase add up to at most 95% of the run's memory. In valid-memsafety a `true` of Deagle waits for GemCutter, whose `false` vetoes it (`vetoWindows`). `ignoreIfCalls` drops Deagle's answers where the program calls a barrier function, `pthread_once` or `pthread_mutexattr_settype`, which its library model does not model, Dartagnan's where it calls a barrier function, and Dartagnan's `true` in no-data-race where it calls `pthread_mutexattr_settype`.
+This is the conf of the integration suite, [`../tests/integration/conf/bracket.json`](../tests/integration/conf/bracket.json). In each property, phase 1 runs Goblint, trusted for `true`, with sv-sanitizers, trusted for `false`, in unreach-call and valid-memsafety, and IKOS-ConC, trusted for both verdicts, in no-data-race, each with a CPU-time limit of 30 s (IKOS-ConC 60 s) and a wall-time limit of the phase; the later phases run ULTIMATE GemCutter, Dartagnan or Deagle, most of them until the run's budget, each with a memory limit, and the limits of the components of one phase add up to at most 95% of the run's memory. In valid-memsafety a `true` of Deagle waits for GemCutter, whose `false` vetoes it (`vetoWindows`). `ignoreIfCalls` drops Deagle's answers where the program calls a barrier function, `pthread_once` or `pthread_mutexattr_settype`, which its library model does not model, Dartagnan's where it calls a barrier function, and Dartagnan's `true` in no-data-race where it calls `pthread_mutexattr_settype`.
 
 ```json
 {
@@ -313,5 +330,5 @@ A conf given with `--conf` is a path relative to the working directory; without 
 
 ## Known limits
 
-- **BenchExec's wall-time limit of a capped tool.** CoOpeRace gives `RunExecutor` a tool's CPU-time limit and no wall-time limit, so BenchExec ends the tool after that limit plus 30 s of wall time (`terminationreason=walltime`, `TIMEOUT`). A phase's `wallTimeLimit` above a tool's CPU-time limit plus 30 s is therefore never what ends that tool (GemCutter with 322 s: 352 s, not the 498 s of its phase), and a tool that gets less than about one core can end before its CPU-time limit.
+- **BenchExec's wall-time limit of a capped tool.** CoOpeRace gives `RunExecutor` a tool's CPU-time limit and no wall-time limit, so BenchExec ends the tool after that limit plus 30 s of wall time (`terminationreason=walltime`, `TIMEOUT`). A phase's `wallTimeLimit` above a tool's CPU-time limit plus 30 s is therefore never what ends that tool (ULTIMATE GemCutter with 330 s in no-overflow: 360 s, not the 510 s of its phase), and a tool that gets less than about one core can end before its CPU-time limit.
 - **No wall-time budget of the run.** `runCpuTimeBudget` counts CPU time only. A run whose wall time reaches the competition's wall-time limit (990 s, at the 870 s budget a wall/CPU ratio above about 1.14) is ended by BenchExec without a verdict line. In the first-verdict mode no accepted verdict is lost by it, since the first one ends the run.

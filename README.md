@@ -37,8 +37,7 @@ as the `dev` dependency group. The project is not installed as a package; the la
 - [`simulator/`](simulator/README.md): the model's execution of a conf on the per-task results of a pre-run. The
   optimizer takes the property list, the task universe and the guards from it.
 - [`derivations/svcomp27/`](derivations/svcomp27/README.md): how the optimizer computes the submitted conf
-  `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json`, with the command that reproduces it byte for byte from the pre-run
-  table.
+  `conf/svcomp27.json`, with the command that reproduces it byte for byte from the pre-run table.
 - `scripts/` and `tests/`: downloading the components, building, smoke-testing and uploading the archive (the
   sections below), and the tool's tests; `.github/workflows/ci.yml` runs the checks that need no component.
 
@@ -65,10 +64,6 @@ program. One of them needs a notice here:
   `tools/ikos-conc/licenses/`, with the corresponding source of the Parma Polyhedra Library (GPL-3.0)
   in `tools/ikos-conc/licenses/ppl-source/`. Neither NASA nor the authors of IKOS-ConC endorse
   CoOpeRace.
-
-The archive of a conf variant whose conf runs Theta (`make svcomp CONF_VARIANT=<name>`; `conf/README.md`)
-also holds **Theta** svcomp27 (`tools/theta/`, Zenodo 10.5281/zenodo.24339979, Apache-2.0,
-`tools/theta/LICENSE`), with the licences of its libraries and solvers in `tools/theta/LIB_LICENSES.md`.
 
 `THIRD-PARTY-SOURCES.md` lists every part of the bundled components that is under the GPL or LGPL
 (PPL and APRON in IKOS-ConC, APRON in Goblint, Ultimate and LTL2BA in GemCutter, the JDK class
@@ -121,10 +116,11 @@ The machine needs:
 - `fuse-overlayfs` where CoOpeRace's directory lies on an overlay file system (in a container) and is
   itself an overlay of `runexec`: the components' overlays are then a third level, which the kernel's
   overlayfs refuses.
-- What the components need, the `required_ubuntu_packages` of their fm-tools entries (Java 21 for Dartagnan
-  and ULTIMATE GemCutter; `gcc` for sv-sanitizers).
+- What the components need, the `required_ubuntu_packages` of their fm-tools entries for Ubuntu 26.04, which
+  `scripts/sv-comp/required-packages.py` prints (among them Java 21 for ULTIMATE GemCutter and Theta, `clang` for
+  Dartagnan, `clang-21` and `llvm-21` for SAF, and `gcc`).
 
-CoOpeRace can be started from any working directory: it finds its `lib/`, `conf/` and `tools/` from the location of the launcher. `--prop` is required. CoOpeRace recognizes the property from the formulas in the property file (unreach-call, no-overflow, valid-memsafety or no-data-race, as sv-benchmarks writes them) and runs the conf's strategy for that property; a conf can give each property its own strategy ([`conf/README.md`](conf/README.md)). A property the conf has no strategy for, and a property file of none of these four properties, are refused. The default conf, `conf/svcomp27.json`, has a strategy for each of the four. The last line of the output is `CoOpeRace verdict: true`, a `false` that names the property, or `unknown`: `false(no-data-race)` for no-data-race (BenchExec's tool-info module for CoOpeRace passes the line through, and SV-COMP's scoring counts a plain `false` of an active participant as correct-unconfirmed, 0 points, whatever the validators say); for the other properties too a `false` names the property, as BenchExec's result for the component the verdict is taken from does: `false(unreach-call)`, `false(no-overflow)`, or `false(valid-deref)`, `false(valid-free)` or `false(valid-memtrack)` for valid-memsafety. When two tools of the bracket that decides contradict each other, it is `CoOpeRace verdict: ERROR (contradiction: Goblint true, Dartagnan false)`, naming them, which BenchExec scores as an error. A component's status counts as a verdict only if it belongs to the task's property: `false(unreach-call)` is no verdict on a no-data-race task, and a plain `false` is none on a valid-memsafety task, whose expected `false` names the violated sub-property. A defect of the command line, the property, the conf or the installation ends CoOpeRace with status 1 (2 for a command line that argparse refuses), one line `CoOpeRace: error: ...` on stderr and no verdict line, which BenchExec records as ERROR. A component that runs and fails is not such a defect: its status is printed and it counts as a component that gave no verdict.
+CoOpeRace can be started from any working directory: it finds its `lib/`, `conf/` and `tools/` from the location of the launcher. `--prop` is required. CoOpeRace recognizes the property from the formulas in the property file (unreach-call, no-overflow, valid-memsafety or no-data-race, as sv-benchmarks writes them) and runs the conf's strategy for that property; a conf can give each property its own strategy ([`conf/README.md`](conf/README.md)). A property the conf has no strategy for, and a property file of none of these four properties, are refused. The default conf, `conf/svcomp27.json`, has a strategy for each of the four. The last line of the output is `CoOpeRace verdict: true`, a `false` that names the property, or `unknown`: `false(no-data-race)` for no-data-race (BenchExec's tool-info module for CoOpeRace passes the line through, and SV-COMP's scoring counts a plain `false` of an active participant as correct-unconfirmed, 0 points, whatever the validators say); for the other properties too a `false` names the property, as BenchExec's result for the component the verdict is taken from does: `false(unreach-call)`, `false(no-overflow)`, or `false(valid-deref)`, `false(valid-free)` or `false(valid-memtrack)` for valid-memsafety. With a conf of the bracket mode, when two tools of the bracket that decides contradict each other, it is `CoOpeRace verdict: ERROR (contradiction: Goblint true, Dartagnan false)`, naming them, which BenchExec scores as an error. A component's status counts as a verdict only if it belongs to the task's property: `false(unreach-call)` is no verdict on a no-data-race task, and a plain `false` is none on a valid-memsafety task, whose expected `false` names the violated sub-property. A defect of the command line, the property, the conf or the installation ends CoOpeRace with status 1 (2 for a command line that argparse refuses), one line `CoOpeRace: error: ...` on stderr and no verdict line, which BenchExec records as ERROR. A component that runs and fails is not such a defect: its status is printed and it counts as a component that gave no verdict.
 
 CoOpeRace runs every component through BenchExec's `RunExecutor` in its container (`src/cooperace/execution.py`), as CoVeriTeam runs its actors: the component's directory is an overlay, from which its witness files are collected, the conf's limits and the component's task limit are limits of the cgroup of the component's run ([`conf/README.md`](conf/README.md)), and stopping a component kills its container with every process in it. Each component's block ends with a line `Tool name: X Measured: ...` with the CPU time, wall time and memory BenchExec measured. The container needs user namespaces and the limits need cgroups v2, which CoOpeRace has inside the container of `runexec` or `benchexec`. Before any component starts, CoOpeRace checks that BenchExec can make the container; where it cannot, as from a plain shell on Ubuntu 24.04, it ends with status 1, a line `CoOpeRace: error: ...` that points to "Running CoOpeRace by hand" in this README, and no verdict line. It has no way of running a component without the container.
 
@@ -145,14 +141,14 @@ CoOpeRace runs every component through BenchExec's `RunExecutor` in its containe
 1. Check the archive in the two environments in which fm-tools' CI checks it before it can be
    registered (`ci/.gitlab-ci.yml` of fm-tools):
    ```bash
-   make svcomp CONF_VARIANT=<name> FMTOOLS_ENTRY=<path or URL of fm-tools' data/cooperace.yml>
+   make svcomp FMTOOLS_ENTRY=<path or URL of fm-tools' data/cooperace.yml>
    ```
-   `CONF_VARIANT` names the conf the archive runs, `conf/svcomp27-<name>.json` (`conf/README.md`). It
-   must be a submission conf, in the first-verdict mode in every property
+   The archive runs the default conf, `conf/svcomp27.json`; `CONF_VARIANT=<name>` packs
+   `conf/svcomp27-<name>.json` in its place (`conf/README.md`). The conf must be a submission conf, in the
+   first-verdict mode in every property
    ([`scripts/sv-comp/submission-conf.py`](scripts/sv-comp/submission-conf.py)); the build refuses
-   it unset, `default` (`conf/svcomp27.json`, the bracket mode) and any conf of the bracket mode unless
-   `ALLOW_BRACKET_CONF=1`, which builds an archive for comparison whose `VERSION` ends in
-   `bracket-conf` and which must never be submitted.
+   a conf of the bracket mode unless `ALLOW_BRACKET_CONF=1`, which builds an archive for comparison whose
+   `VERSION` ends in `bracket-conf` and which must never be submitted.
    Without `FMTOOLS_ENTRY`, the file on fm-tools' branch `cooperace-2027` is read, which fm-tools no
    longer has, so give the entry.
    [`scripts/sv-comp/fmtools-entry.py`](scripts/sv-comp/fmtools-entry.py) reads from it the version
@@ -209,8 +205,8 @@ CoOpeRace runs every component through BenchExec's `RunExecutor` in its containe
    python3 scripts/sv-comp/required-packages.py --fm-tools-dir <fm-tools> --yaml  # the block for data/cooperace.yml
    python3 scripts/sv-comp/required-packages.py --fm-tools-dir <fm-tools> --check <path or URL of data/cooperace.yml>
    ```
-   For an archive of a conf variant, whose `tools.txt` adds components of `tools-pool.txt`, pass that
-   lock file with `--tools dist/cooperace/tools.txt`; the default `tools.txt` lacks them.
+   For an archive built with `CONF_VARIANT`, whose `tools.txt` can add components of `tools-pool.txt`, pass that
+   lock file with `--tools dist/cooperace/tools.txt`.
    `--check` compares the computed list with that of the version the SV-COMP 2027 participation names,
    prints the missing and the extra packages and exits 1 if they differ. `make svcomp` does not run it.
 

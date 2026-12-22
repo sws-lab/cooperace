@@ -23,7 +23,7 @@ import types
 from pathlib import Path
 
 import pytest
-from support import make_script, register_stub
+from support import BRACKET_CONF, make_script, register_stub
 
 import src.cooperace
 from src.cooperace import components, witnesses
@@ -702,7 +702,8 @@ def test_deagle_s_shipped_smoke_test_witness_counts_for_no_verdict_deagle_delive
     an empty invariant_set of format 2.2 for unreach-call). Only what a run writes into the overlay of
     Deagle's directory is collected (test_execution), and the wrapper deletes the file before each run
     of deagle_exe. Should the file still be offered, it counts for no false, and the one verdict it
-    passes for, a true of unreach-call, is one whose witness the shipped conf never takes from Deagle."""
+    passes for is a true of unreach-call. The bracket conf takes no witness of Deagle there; the default
+    conf takes Deagle's own witness for it, so there the overlay and the wrapper keep the file out."""
     text = (FIXTURES / "deagle" / "smoketest-24278298.yml").read_text()
     for prop in ("no-data-race", "unreach-call", "no-overflow"):
         assert not witnesses.passes(text, prop, "false")
@@ -711,6 +712,6 @@ def test_deagle_s_shipped_smoke_test_witness_counts_for_no_verdict_deagle_delive
     assert [prop for prop in ("no-data-race", "no-overflow", "valid-memsafety")
             if witnesses.passes(text, prop, "true")] == []
     assert witnesses.passes(text, "unreach-call", "true")
-    conf = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
+    conf = json.loads(BRACKET_CONF.read_text())
     assert [prop for prop, strategy in conf["properties"].items()
             if "Deagle" in strategy["witnesses"] and witnesses.passes(text, prop, "true")] == []

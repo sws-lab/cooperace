@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+from support import BRACKET_CONF
 
 from src.cooperace import config
 from src.cooperace.components import REGISTRY
@@ -21,8 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SHIPPED_CONFS = sorted(path for path in [*ROOT.glob("conf/*.json"), *ROOT.glob("tests/integration/conf/*.json")]
                        if path != ROOT / "conf" / "witnesses.json")
 
-# Two strategies of the conf of CoOpeRace's SV-COMP 2027 submission, which the
-# tests below load as examples of the conf's semantics.
+# Two strategies in the bracket mode, which the tests below load as examples of the conf's semantics.
 NO_DATA_RACE = {
     "phases": [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45}, ["Goblint", "Dartagnan"]],
     "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30},
@@ -35,9 +35,9 @@ VALID_MEMSAFETY = {
     "answers": [["Goblint:true"], ["Deagle:false", "sv-sanitizers:false"], ["Deagle:true"]],
     "witnesses": ["Deagle", "sv-sanitizers"],
 }
-# The same two strategies of the default conf, conf/svcomp27.json, which
-# conf/README.md shows: IKOS-ConC in no-data-race, Deagle alone in phase 2 of valid-memsafety.
-DEFAULT_NO_DATA_RACE = {
+# The same two strategies of the bracket conf (BRACKET_CONF), which conf/README.md
+# shows: IKOS-ConC in no-data-race, Deagle and ULTIMATE GemCutter in phase 2 of valid-memsafety.
+BRACKET_NO_DATA_RACE = {
     "phases": [{"tools": ["Goblint", "IKOS-ConC"], "wallTimeLimit": 120}, ["Dartagnan"]],
     "cpuTimeLimits": {"Goblint": 30, "IKOS-ConC": 60},
     "memoryLimits": {"Goblint": "35%", "IKOS-ConC": "30%", "Dartagnan": "80%"},
@@ -46,7 +46,7 @@ DEFAULT_NO_DATA_RACE = {
     "ignoreIfCalls": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"],
                       "Dartagnan:true": ["pthread_mutexattr_settype"]},
 }
-DEFAULT_VALID_MEMSAFETY = {
+BRACKET_VALID_MEMSAFETY = {
     "phases": [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
                {"tools": ["Deagle", "ULTIMATE GemCutter"], "wallTimeLimit": 150}, ["Deagle"]],
     "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30, "ULTIMATE GemCutter": 60},
@@ -83,14 +83,11 @@ def with_changes(strategy, **changes):
 
 # --- the confs in the repository ---------------------------------------------
 
-# The SV-COMP 2027 confs: the default one and the variant scripts/svcomp-dist.sh
-# packs in its place with CONF_VARIANT=theta (Theta as a seventh component),
-# fv-theta (first-verdict mode), saf (the test conf with SAF first), the five
-# candidates of the final submission (fv-final-*) and the packaging test conf
-# all9. The rules for the competition's limits below hold for each.
-SVCOMP27_CONFS = [ROOT / "conf" / f"svcomp27{name}.json"
-                  for name in ["", "-theta", "-fv-theta", "-saf", "-fv-final-nosaf", "-fv-final-saf",
-                               "-fv-final-saf-readmit", "-fv-final-saf-iekke", "-fv-final-saf-readmit-iekke", "-all9"]]
+# The confs of SV-COMP 2027 (conf/README.md), among them the default one, which
+# was submitted, and the bracket conf. The rules for the competition's limits
+# below hold for each.
+SVCOMP27_CONFS = [*sorted((ROOT / "conf").glob("svcomp27*.json")), BRACKET_CONF]
+
 
 def test_the_repository_has_the_confs_this_file_checks():
     names = {path.relative_to(ROOT).as_posix() for path in SHIPPED_CONFS}
@@ -107,17 +104,38 @@ def test_every_shipped_conf_loads(path, known):
     assert all(isinstance(strategy, Strategy) for strategy in strategies.values())
 
 
-def test_the_conf_readme_shows_the_default_conf_whose_strategies_this_file_loads():
+def test_the_conf_readme_shows_the_order_and_the_limits_of_the_default_conf():
     text = (ROOT / "conf" / "README.md").read_text()
-    block = re.search(r"## The default conf: `conf/svcomp27.json`\n\n.*?```json\n(.*?)```", text, re.DOTALL).group(1)
-    shipped = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
+    section = re.search(r"## The default conf: `conf/svcomp27.json`\n(.*?)\n## ", text, re.DOTALL).group(1)
+    shown = dict(re.findall(r"^\| ([a-z-]+) \| (.*) \|$", section, re.MULTILINE))
+    conf = json.loads((ROOT / "conf" / "svcomp27.json").read_text())["properties"]
+
+    def cell(strategy, phase):
+        (tool,) = phase["tools"]
+        (entry,) = [entry for entry in strategy["answers"][0] if entry.split(":")[0] == tool]
+        verdict = entry.partition(":")[2]
+        return f"{tool} {strategy['cpuTimeLimits'][tool]}" + (f" (`{verdict}` only)" if verdict else "")
+
+    assert shown == {name: ", ".join(cell(strategy, phase) for phase in strategy["phases"])
+                     for name, strategy in conf.items()}
+    for strategy in conf.values():
+        assert strategy["firstVerdict"] and strategy["witnessLint"] and len(strategy["answers"]) == 1
+        assert set(strategy["memoryLimits"].values()) == {"90%"} and strategy["runCpuTimeBudget"] == 870
+        assert [phase["wallTimeLimit"] for phase in strategy["phases"]] == [
+            int(1.5 * strategy["cpuTimeLimits"][phase["tools"][0]] + 15) for phase in strategy["phases"]]
+
+
+def test_the_conf_readme_shows_the_bracket_conf_whose_strategies_this_file_loads():
+    text = (ROOT / "conf" / "README.md").read_text()
+    block = re.search(r"### An example of the mode\n.*?```json\n(.*?)```", text, re.DOTALL).group(1)
+    shipped = json.loads(BRACKET_CONF.read_text())
 
     assert json.loads(block) == shipped
-    assert shipped["properties"]["no-data-race"] == {**DEFAULT_NO_DATA_RACE, "runCpuTimeBudget": 870}
-    assert shipped["properties"]["valid-memsafety"] == {**DEFAULT_VALID_MEMSAFETY, "runCpuTimeBudget": 870}
+    assert shipped["properties"]["no-data-race"] == {**BRACKET_NO_DATA_RACE, "runCpuTimeBudget": 870}
+    assert shipped["properties"]["valid-memsafety"] == {**BRACKET_VALID_MEMSAFETY, "runCpuTimeBudget": 870}
 
 
-# --- two strategies of the default conf ---------------------------------------
+# --- two strategies of the bracket mode ----------------------------------------
 
 def test_the_no_data_race_example_loads(known):
     strategy = config.load(NO_DATA_RACE, known)
@@ -487,7 +505,7 @@ def test_the_svcomp27_conf_gives_every_property_a_budget_below_the_competitions_
 
 @pytest.mark.parametrize("conf_path", SVCOMP27_CONFS, ids=lambda path: path.name)
 def test_the_svcomp27_conf_limits_the_memory_of_each_tool_that_runs_until_the_budget(known, conf_path):
-    """In every phase of conf/svcomp27.json, each tool without a CPU-time limit
+    """In every phase of a conf, each tool without a CPU-time limit
     of its own runs until the run's budget, so it has a memory limit, a
     percentage of the run's, and the limits of the tools of one phase add up
     to at most 95%. Two of them together then cannot reach the run's limit,
@@ -508,7 +526,7 @@ def test_the_svcomp27_conf_limits_the_memory_of_each_tool_that_runs_until_the_bu
 
 @pytest.mark.parametrize("conf_path", SVCOMP27_CONFS, ids=lambda path: path.name)
 def test_the_svcomp27_conf_limits_the_memory_of_every_phase_1_tool(known, conf_path):
-    """In conf/svcomp27.json every tool of phase 1 has a memory limit too, a
+    """Every tool of phase 1 has a memory limit too, a
     percentage of the run's, and those of phase 1 add up to at most 95%.
     These tools have CPU-time limits, so the rule above does not cover them;
     yet on pthread-lp64-twins/sssc12-2-lp64 (valid-memsafety) sv-sanitizers
@@ -524,7 +542,7 @@ def test_the_svcomp27_conf_limits_the_memory_of_every_phase_1_tool(known, conf_p
 
 @pytest.mark.parametrize("conf_path", SVCOMP27_CONFS, ids=lambda path: path.name)
 def test_the_svcomp27_conf_limits_the_memory_of_every_phase_to_95_percent(known, conf_path):
-    """In every phase of conf/svcomp27.json the memory limits of all its tools,
+    """In every phase of a conf the memory limits of all its tools,
     those with a CPU-time limit included, add up to at most 95% of the run's:
     the tools of a phase run at the same time, and a run over its limit is
     killed whole. On the pre-run's single core a tool with a CPU-time limit of
@@ -542,7 +560,7 @@ def test_the_svcomp27_conf_limits_the_memory_of_every_phase_to_95_percent(known,
 
 @pytest.mark.parametrize("conf_path", SVCOMP27_CONFS, ids=lambda path: path.name)
 def test_the_svcomp27_conf_ends_every_phase_of_tools_with_cpu_time_limits_by_a_wall_time_limit(known, conf_path):
-    """In conf/svcomp27.json a phase whose tools all have CPU-time limits,
+    """A phase whose tools all have CPU-time limits,
     so that none runs on to the run's CPU-time budget, has a wall-time limit:
     a tool that waits without using CPU time, or a RunExecutor that does not
     return, would otherwise keep the next phase from starting until the
@@ -550,8 +568,8 @@ def test_the_svcomp27_conf_ends_every_phase_of_tools_with_cpu_time_limits_by_a_w
     1 the limit must not stop a tool before its CPU-time limit even on one
     core that the phase's tools share: it is at least 1.1 s of wall time per
     second of their CPU-time limits together, plus 1 s for each (BenchExec
-    ends a tool up to about 1 s after its limit). Phase 1's 45 s stop only
-    tools of phase 1 alone; conf/README.md says why they need no more."""
+    ends a tool up to about 1 s after its limit). Phase 1's limit stops only
+    tools of phase 1 alone."""
     strategies = config.load_strategies(json.loads(conf_path.read_text()), known)
     for name, strategy in strategies.items():
         for index, phase in enumerate(strategy.phases):
@@ -565,7 +583,7 @@ def test_the_svcomp27_conf_ends_every_phase_of_tools_with_cpu_time_limits_by_a_w
 
 @pytest.mark.parametrize("conf_path", SVCOMP27_CONFS, ids=lambda path: path.name)
 def test_the_svcomp27_conf_keeps_the_task_limits_of_every_phase_to_4096(known, conf_path):
-    """In every phase of conf/svcomp27.json the task limits of its tools
+    """In every phase of a conf the task limits of its tools
     (ComponentSpec.task_limit) add up to at most 4096: within a run limited
     to 5000 tasks, as README.md runs CoOpeRace under runexec, CoOpeRace
     keeps 900 of its own even when every tool of a phase reaches its limit,
@@ -662,7 +680,7 @@ def test_guarded_gives_none_when_every_entry_is_dropped(known):
 # --- vetoWindows ---------------------------------------------------------------
 
 def test_veto_windows_load_as_the_entry_and_its_vetoing_components(known):
-    strategy = config.load(DEFAULT_VALID_MEMSAFETY, known)
+    strategy = config.load(BRACKET_VALID_MEMSAFETY, known)
 
     assert strategy.veto_windows == {Entry("Deagle", "true"): ("ULTIMATE GemCutter",)}
     assert config.load(GOBLINT, known).veto_windows == {}
@@ -678,23 +696,23 @@ def test_veto_windows_load_as_the_entry_and_its_vetoing_components(known):
     ({"Deagle:true": ["sv-sanitizers", "sv-sanitizers"]}, "more than once"),
 ], ids=["not-an-object", "no-verdict", "no-entry", "empty", "not-a-list", "no-veto-entry", "twice"])
 def test_a_malformed_veto_window_is_refused(known, value, message):
-    refuses(with_changes(DEFAULT_VALID_MEMSAFETY, vetoWindows=value), known, message)
+    refuses(with_changes(BRACKET_VALID_MEMSAFETY, vetoWindows=value), known, message)
 
 
 def test_a_vetoing_component_without_a_cpu_time_limit_is_refused(known):
-    refuses(with_changes(DEFAULT_VALID_MEMSAFETY, cpuTimeLimits={"sv-sanitizers": 30, "Goblint": 30}), known,
+    refuses(with_changes(BRACKET_VALID_MEMSAFETY, cpuTimeLimits={"sv-sanitizers": 30, "Goblint": 30}), known,
             "'ULTIMATE GemCutter' has no CPU-time limit")
 
 
 def test_a_veto_from_the_same_bracket_is_refused(known):
-    refuses(with_changes(DEFAULT_VALID_MEMSAFETY,
+    refuses(with_changes(BRACKET_VALID_MEMSAFETY,
                          answers=[["Goblint:true"], ["Deagle:false", "sv-sanitizers:false"],
                                   ["Deagle:true", "ULTIMATE GemCutter:false"]]), known,
             "ULTIMATE GemCutter:false is in no bracket above that of Deagle:true")
 
 
 def test_guarded_drops_a_veto_window_with_its_entry_or_its_vetoing_entry(known):
-    strategy = config.load(with_changes(DEFAULT_VALID_MEMSAFETY,
+    strategy = config.load(with_changes(BRACKET_VALID_MEMSAFETY,
                                         ignoreIfCalls={"Deagle:true": ["f"], "ULTIMATE GemCutter": ["g"]}), known)
 
     assert config.guarded(strategy, {"f"})[0].veto_windows == {}

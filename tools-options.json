@@ -12,11 +12,6 @@
     "version": "svcomp27",
     "options": []
   },
-  "sv-sanitizers": {
-    "doi": "10.5281/zenodo.24117367",
-    "version": "svcomp27",
-    "options": []
-  },
   "deagle": {
     "doi": "10.5281/zenodo.24356707",
     "version": "svcomp27",
@@ -34,17 +29,38 @@
     "version": "svcomp27",
     "options": []
   },
+  "iekke": {
+    "doi": "10.5281/zenodo.24279954",
+    "version": "2.0",
+    "options": []
+  },
+  "theta": {
+    "doi": "10.5281/zenodo.24339979",
+    "version": "svcomp27",
+    "options": [
+      "--svcomp",
+      "--portfolio",
+      "STABLE",
+      "--loglevel",
+      "RESULT"
+    ]
+  },
+  "saf": {
+    "doi": "10.5281/zenodo.24267653",
+    "version": "svcomp27",
+    "options": []
+  },
+  "sv-sanitizers": {
+    "doi": "10.5281/zenodo.24117367",
+    "version": "svcomp27",
+    "options": []
+  },
   "uautomizer": {
     "doi": "10.5281/zenodo.24133222",
     "version": "svcomp27",
     "options": [
       "--full-output"
     ]
-  },
-  "iekke": {
-    "doi": "10.5281/zenodo.24279954",
-    "version": "2.0",
-    "options": []
   },
   "utaipan": {
     "doi": "10.5281/zenodo.17735313",
@@ -73,22 +89,6 @@
   "racerf": {
     "doi": "10.5281/zenodo.17589798",
     "version": "svcomp26",
-    "options": []
-  },
-  "theta": {
-    "doi": "10.5281/zenodo.24339979",
-    "version": "svcomp27",
-    "options": [
-      "--svcomp",
-      "--portfolio",
-      "STABLE",
-      "--loglevel",
-      "RESULT"
-    ]
-  },
-  "saf": {
-    "doi": "10.5281/zenodo.24267653",
-    "version": "svcomp27",
     "options": []
   }
 }

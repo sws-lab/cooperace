@@ -6,8 +6,8 @@
 component produced that answer, never because the time ran out or because no
 component found a violation.
 
-For every strategy of conf/svcomp27.json and of conf/svcomp27-theta.json (the
-conf variant with Theta, scripts/svcomp-dist.sh CONF_VARIANT=theta), cli.run (and so strategy.execute)
+For every strategy of the default conf, conf/svcomp27.json, of the bracket
+conf and of the other confs in conf/, cli.run (and so strategy.execute)
 runs the real ComponentRunner.run_component, whose components are faked one
 level below it: execution.execute_run waits a random time, or until CoOpeRace
 stops the component, and ends as the scenario says (a status, a hang guard
@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pytest
 from benchexec import result as bresult
-from support import CORRECTNESS_WITNESS, PASSING_WITNESS
+from support import BRACKET_CONF, CORRECTNESS_WITNESS, PASSING_WITNESS
 
 from src.cooperace import cli, components, execution, strategy
 from src.cooperace.components import REGISTRY, ComponentCommand, ComponentRunner, confirm_verdict, reported_result
@@ -44,9 +44,9 @@ from src.cooperace.witnesses import specification, subproperty_of
 ROOT = Path(__file__).resolve().parents[2]
 CONF = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
 PROPERTIES = list(CONF["properties"])
-# The confs whose strategies are run, by name. The variant's six sequential
-# phases take longer per scenario, so it gets fewer scenarios.
-CONFS = {"svcomp27": CONF, "svcomp27-theta": json.loads((ROOT / "conf" / "svcomp27-theta.json").read_text()),
+# The confs whose strategies are run, by name
+CONFS = {"svcomp27": CONF, "bracket": json.loads(BRACKET_CONF.read_text()),
+         "svcomp27-theta": json.loads((ROOT / "conf" / "svcomp27-theta.json").read_text()),
          "svcomp27-fv-theta": json.loads((ROOT / "conf" / "svcomp27-fv-theta.json").read_text()),
          "svcomp27-saf": json.loads((ROOT / "conf" / "svcomp27-saf.json").read_text()),
          #The candidates of the final submission and the packaging test conf all9 (conf/README.md)
@@ -55,10 +55,12 @@ CONFS = {"svcomp27": CONF, "svcomp27-theta": json.loads((ROOT / "conf" / "svcomp
                             "fv-final-saf-readmit-iekke", "all9"]}}
 PROPERTY_FILES = {name: ROOT / "tests" / "properties" / f"{name}.prp" for name in PROPERTIES}
 
-# The scale of the conf's wall-time limits (45 s and 120 s become 0.45 s and 1.2 s)
+# The scale of the confs' wall-time limits (45 s and 120 s become 0.45 s and 1.2 s)
 WALL_SCALE = 0.01
+# The default conf and the bracket conf get this many scenarios, the others half
 SCENARIOS_PER_PROPERTY = 60
-SCENARIOS = {name: SCENARIOS_PER_PROPERTY if name == "svcomp27" else SCENARIOS_PER_PROPERTY // 2 for name in CONFS}
+SCENARIOS = {name: SCENARIOS_PER_PROPERTY if name in ("svcomp27", "bracket")
+             else SCENARIOS_PER_PROPERTY // 2 for name in CONFS}
 
 # Every status a component can end with that matters here: the verdicts of each property, verdicts
 # of other properties, and the statuses of a component without a verdict
@@ -154,7 +156,7 @@ def fast_strategies(monkeypatch):
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
 
 
-def scaled_conf(original=CONF):
+def scaled_conf(original):
     conf = copy.deepcopy(original)
     for entry in conf["properties"].values():
         for phase in entry["phases"]:

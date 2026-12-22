@@ -1,6 +1,6 @@
 # Derivation of the SV-COMP 2027 configuration
 
-These scripts compute CoOpeRace's SV-COMP 2027 configuration `conf/svcomp27-opt-g5-o8saf-iekke-readmit.json` from
+These scripts compute CoOpeRace's SV-COMP 2027 configuration, the default `conf/svcomp27.json`, from
 the pre-run results, with the optimizer in `../../optimizer`.
 
 - `cands.py`: the model, objective and gate; `cands.py optimum` fits the exact optimum on the whole table, and again
@@ -64,6 +64,6 @@ Then, in `derivations/svcomp27`:
 
 The output directory must be named `g5`: `score.py` names the conf after it. Expected:
 `aa17da3163ee21a3eca8d86c9a6dfd6f468e54f2e92a5f1e554d2bf709499d5c`, the sha256 of
-`conf/svcomp27-opt-g5-o8saf-iekke-readmit.json`. The fit takes about 1.5 minutes and under 1 GB of memory.
+`conf/svcomp27.json`. The fit takes about 1.5 minutes and under 1 GB of memory.
 `OUT/g5/fits.json` records the run's provenance (paths, date, revisions, command line), so it is not byte-comparable
 between runs; compare the `sched` and `cert` of its fits. The conf carries no provenance.

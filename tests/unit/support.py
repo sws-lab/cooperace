@@ -25,6 +25,11 @@ WAIT_SECONDS = 15
 # The DOI a stub component is installed from, as register_stub records it.
 STUB_DOI = "10.5281/zenodo.0"
 
+ROOT = Path(__file__).resolve().parents[2]
+# The conf of the integration suite, in the bracket mode: brackets ranked by trust, suppliers of the
+# witness, a veto window
+BRACKET_CONF = ROOT / "tests" / "integration" / "conf" / "bracket.json"
+
 # Two witnesses that pass witnesses.passes for a false of no-data-race, copies
 # described in test_witness_check.py.
 PASSING_WITNESS = Path(__file__).resolve().parent / "witnesses" / "sv-sanitizers" / "lamport-b.witness.yml"

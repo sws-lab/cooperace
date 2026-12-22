@@ -17,8 +17,9 @@ where a task names none)
     reference), under the BenchExec of the wheel in the checkout's lib/, the
     version whose tool-info modules CoOpeRace itself imports;
   * inside CoOpeRace with a one-component configuration (conf/only-*.json);
-  * inside CoOpeRace with each production configuration (conf/svcomp27.json,
-    and any --config given);
+  * inside CoOpeRace with each production configuration
+    (conf/bracket.json, for which the tasks were picked, or the ones
+    given with --config);
   * inside CoOpeRace with each configuration of the suite (`configurations`
     in manifest.json, conf/goblint-1s.json), on the tasks that name
     it,
@@ -609,7 +610,7 @@ def plan(args):
     manifest, tasks = load_tasks(args.tasks)
     regular = [t for t in tasks if not t.get("configurations")]
     cdir = Path(args.cooperace_dir).resolve()
-    configs = args.config or [cdir / "conf" / "svcomp27.json"]
+    configs = args.config or [HERE / "conf" / "bracket.json"]
     wanted = chosen_components(args.components, [read_conf(Path(p).resolve()) for p in configs])
     present = [c for c in COMPONENTS if (cdir / "tools" / c).is_dir() and c in wanted]
     runs, skipped = {}, {}
@@ -1764,8 +1765,8 @@ def main():
     ap.add_argument("--validators", default=os.environ.get("COOPERACE_VALIDATORS", str(REPO / "validators")),
                     help="directory made by scripts/download-validators.py (env COOPERACE_VALIDATORS)")
     ap.add_argument("--config", action="append", type=Path,
-                    help="a further production configuration (JSON); "
-                         "default: conf/svcomp27.json")
+                    help="a production configuration (JSON), any number of times; "
+                         "default: tests/integration/conf/bracket.json")
     ap.add_argument("--components", default=None,
                     help="components to run alone and with only-<component>: a comma-separated list "
                          "of " + ", ".join(COMPONENTS) + ", or all; default: those the production "

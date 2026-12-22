@@ -21,6 +21,9 @@
 # the fm-tools version name (FMTOOLS_VERSION, or the first argument) and
 # `git describe --always --dirty`, which `cooperace --version` prints.
 #
+# conf/svcomp27.json, the conf ./cooperace runs by default, is the one submitted
+# to SV-COMP 2027, and tools.txt names the components it runs.
+#
 # The script refuses to run while tracked files have uncommitted changes.
 # ALLOW_DIRTY=1 overrides that for development: the archive is then made from
 # the tracked files as they are in the working tree, and its VERSION ends in
@@ -33,19 +36,17 @@
 # in its place, which accepts 2.1 or higher there, as the SV-COMP 2027
 # benchmarks page states, and ends VERSION with "witnesses-strict".
 #
-# CONF_VARIANT selects the conf the archive carries as conf/svcomp27.json, the
-# one ./cooperace runs by default: a name NAME packs conf/svcomp27-NAME.json in
-# its place, adds to the archive's tools.txt, and packs, each component of
-# tools-pool.txt that this conf runs and tools.txt lacks (Theta, for "theta"),
-# and ends VERSION with "conf-NAME". tools/ must hold those components at the
-# DOI of tools-pool.txt (scripts/download-tools.py --pool). "default" keeps
-# conf/svcomp27.json, the conf of the bracket mode.
+# CONF_VARIANT packs another conf in its place: a name NAME packs
+# conf/svcomp27-NAME.json as conf/svcomp27.json, adds to the archive's
+# tools.txt, and packs, each component of tools-pool.txt that this conf runs and
+# tools.txt lacks, and ends VERSION with "conf-NAME". tools/ must hold those
+# components at the DOI of tools-pool.txt (scripts/download-tools.py --pool).
+# Unset or "default" keeps conf/svcomp27.json.
 #
 # The packed conf must be a submission conf (scripts/sv-comp/submission-conf.py:
-# every property in the first-verdict mode, no vetoWindows), so CONF_VARIANT
-# unset or "default" is refused, as is a variant in the bracket mode.
-# ALLOW_BRACKET_CONF=1 builds such an archive, for comparison with the bracket
-# mode; its VERSION ends in "bracket-conf". Never submit such an archive.
+# every property in the first-verdict mode, no vetoWindows), so a variant in
+# the bracket mode is refused. ALLOW_BRACKET_CONF=1 builds such an archive, for
+# comparison; its VERSION ends in "bracket-conf". Never submit such an archive.
 
 set -euo pipefail
 
@@ -64,12 +65,6 @@ case "${CONF_VARIANT}" in
   default) ;;
   *[!a-z0-9-]*|'') echo "CONF_VARIANT must be default or the NAME of a conf/svcomp27-NAME.json, not ${CONF_VARIANT}" >&2; exit 1 ;;
 esac
-if [ "${CONF_VARIANT}" = default ] && [ "${ALLOW_BRACKET_CONF:-}" != 1 ]; then
-  echo "Refusing to build: CONF_VARIANT is unset or default, which packs conf/svcomp27.json, a conf of the" >&2
-  echo "bracket mode. Set CONF_VARIANT to the NAME of the submission conf conf/svcomp27-NAME.json, or" >&2
-  echo "ALLOW_BRACKET_CONF=1 for an archive with the bracket conf, which is not submitted." >&2
-  exit 1
-fi
 
 TREE=HEAD
 if ! git diff --quiet HEAD --; then

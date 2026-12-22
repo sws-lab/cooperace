@@ -411,13 +411,13 @@ def test_random_scenarios_deliver_the_chronologically_first_accepted_verdict_wit
                     tmp_path, monkeypatch, capsys)
 
 
-# The first-verdict conf that scripts/svcomp-dist.sh packs with CONF_VARIANT=fv-theta
-FV_THETA = json.loads((ROOT / "conf" / "svcomp27-fv-theta.json").read_text())
-# The first-verdict confs of the repository, by variant: fv-theta, the test conf saf (fv-theta with SAF first), the
-# candidates of the final submission (conf/README.md) and the packaging test conf all9
+# The other first-verdict confs of the repository, by variant (conf/README.md)
 FV_VARIANTS = ["fv-theta", "saf", "fv-final-nosaf", "fv-final-saf", "fv-final-saf-readmit", "fv-final-saf-iekke",
                "fv-final-saf-readmit-iekke", "all9"]
-FV_CONFS = {variant: json.loads((ROOT / "conf" / f"svcomp27-{variant}.json").read_text()) for variant in FV_VARIANTS}
+# The first-verdict confs: the default one, which was submitted, and the others
+FV_CONFS = {"svcomp27": json.loads((ROOT / "conf" / "svcomp27.json").read_text()),
+            **{variant: json.loads((ROOT / "conf" / f"svcomp27-{variant}.json").read_text())
+               for variant in FV_VARIANTS}}
 # Its wall-time limits scaled to the scenarios' delays (0.04 s to 0.96 s): the 37 s phases of the 15 s caps become
 # 0.12 s, so that their components sometimes end within them, and the long phases (450 s and more) 1.4 s and more,
 # which no delay reaches. (At 0.001, 37 s became 0.037 s, below every delay: every 15 s component was cut, only the

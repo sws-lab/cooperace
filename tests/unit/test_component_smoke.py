@@ -14,6 +14,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from support import BRACKET_CONF
 
 from src.cooperace import config
 from src.cooperace.components import REGISTRY
@@ -26,6 +27,7 @@ sys.modules["component_smoke"] = cs  # dataclasses look their module up there
 spec.loader.exec_module(cs)
 
 CONF = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
+BRACKET = json.loads(BRACKET_CONF.read_text())
 
 # The output of a CoOpeRace run of sv-sanitizers alone (a run of the smoke, shortened)
 TRUE_RUN = """\
@@ -196,16 +198,25 @@ def test_the_single_component_conf_is_a_conf_cooperace_loads(name):
 
 
 def test_the_single_component_conf_keeps_the_component_s_limits_and_guards():
-    conf = cs.single_component_conf(CONF, "Goblint", ["unreach-call"])["properties"]["unreach-call"]
+    conf = cs.single_component_conf(BRACKET, "Goblint", ["unreach-call"])["properties"]["unreach-call"]
     assert conf["phases"] == [{"tools": ["Goblint"], "wallTimeLimit": 45}]
     assert conf["cpuTimeLimits"] == {"Goblint": 30} and conf["memoryLimits"] == {"Goblint": "45%"}
-    conf = cs.single_component_conf(CONF, "Dartagnan", ["no-data-race"])["properties"]["no-data-race"]
+    conf = cs.single_component_conf(BRACKET, "Dartagnan", ["no-data-race"])["properties"]["no-data-race"]
     assert conf["phases"] == [{"tools": ["Dartagnan"]}] and conf["memoryLimits"] == {"Dartagnan": "80%"}
     assert set(conf["ignoreIfCalls"]) == {"Dartagnan", "Dartagnan:true"}
-    assert cs.conf_properties(CONF, "iekke") == []
-    assert cs.conf_trusts(CONF, "Goblint", "unreach-call") == "true"
-    assert cs.conf_trusts(CONF, "Dartagnan", "no-data-race") == "both"
-    assert cs.conf_trusts(CONF, "iekke", "no-data-race") == "none"
+    assert cs.conf_properties(BRACKET, "iekke") == []
+    assert cs.conf_trusts(BRACKET, "Goblint", "unreach-call") == "true"
+    assert cs.conf_trusts(BRACKET, "Dartagnan", "no-data-race") == "both"
+    assert cs.conf_trusts(BRACKET, "iekke", "no-data-race") == "none"
+
+
+def test_the_single_component_conf_has_the_limits_of_the_default_conf():
+    conf = cs.single_component_conf(CONF, "Theta", ["valid-memsafety"])["properties"]["valid-memsafety"]
+    assert conf["phases"] == [{"tools": ["Theta"], "wallTimeLimit": 570}]
+    assert conf["cpuTimeLimits"] == {"Theta": 370} and conf["memoryLimits"] == {"Theta": "90%"}
+    assert cs.conf_trusts(CONF, "Theta", "valid-memsafety") == "both"
+    assert cs.conf_trusts(CONF, "SAF", "valid-memsafety") == "true"
+    assert cs.conf_properties(CONF, "sv-sanitizers") == []
 
 
 def test_cgroup_peaks_take_the_leaf_cgroups_below_the_run(tmp_path):

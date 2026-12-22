@@ -2,17 +2,19 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The veto window of valid-memsafety in conf/svcomp27.json: Deagle's `true`
+"""The veto window of valid-memsafety in the bracket conf: Deagle's `true`
 waits for ULTIMATE GemCutter's run, and GemCutter's `false` vetoes it.
 
-Each test runs cli.run on the strategy of the shipped conf, with its phases'
+Each test runs cli.run on the strategy of that conf, with its phases'
 wall-time limits scaled down (WALL_SCALE of test_no_synthesized_verdicts, so
 phase 2 lasts 1.5 s), on components faked below run_component as in that
 test, with one fixed scenario."""
+import json
 import time
 
 import pytest
 from benchexec import result as bresult
+from support import BRACKET_CONF
 from test_no_synthesized_verdicts import PROPERTY_FILES, FakeComponents, scaled_conf
 
 from src.cooperace import cli, components, execution, strategy
@@ -40,7 +42,7 @@ def run(tmp_path, monkeypatch, capsys):
     output, the seconds the run took)."""
     monkeypatch.setattr(strategy, "WAIT_SECONDS", 0.01)
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
-    conf = scaled_conf()
+    conf = scaled_conf(json.loads(BRACKET_CONF.read_text()))
     task = tmp_path / "task.c"
     task.write_text("int main(void) { return 0; }\n")
     monkeypatch.chdir(tmp_path)
@@ -70,7 +72,7 @@ def run(tmp_path, monkeypatch, capsys):
 
 
 def test_the_conf_holds_deagle_s_true_for_gemcutter():
-    root = load_strategies(scaled_conf(), REGISTRY)[PROPERTY]
+    root = load_strategies(scaled_conf(json.loads(BRACKET_CONF.read_text())), REGISTRY)[PROPERTY]
 
     assert root.phases[1].tools == ("Deagle", GEMCUTTER) and root.phases[2].tools == ("Deagle",)
     assert root.cpu_time_limits[GEMCUTTER] == 60

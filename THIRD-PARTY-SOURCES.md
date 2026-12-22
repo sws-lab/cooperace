@@ -81,16 +81,15 @@ Deagle's `LICENSE` is BSD-4-Clause, with the terms of CBMC and MiniSat. Its arch
 GPL-3.0 text (`tools/deagle/COPYING`). Source: https://github.com/thufv/deagle (version 4.2.0;
 `BUILD-INFO.txt` gives the SHA-256 of the wrapper and of `deagle_exe`).
 
-## sv-sanitizers (`tools/sv-sanitizers/`)
+## sv-sanitizers (`tools/sv-sanitizers/`, Zenodo 10.5281/zenodo.24117367), in the archives of confs that run it
 
-MIT; no bundled third-party code.
+The default conf does not run it, so `tools.txt` does not name it; the archive submitted to SV-COMP 2027
+(10.5281/zenodo.24375068) holds it, unused. MIT; no bundled third-party code.
 
-## Theta (`tools/theta/`, Zenodo 10.5281/zenodo.24339979), in the archives of the conf variants that run it
+## Theta (`tools/theta/`, Zenodo 10.5281/zenodo.24339979)
 
-The archive built with a `CONF_VARIANT` whose conf runs Theta (`scripts/svcomp-dist.sh`) also holds
-Theta svcomp27 (version 8.12.1), exactly as its Zenodo archive holds it; the default archive does not. Theta is
-under the Apache License 2.0 (`tools/theta/LICENSE`). Source: https://github.com/ftsrg/theta,
-release 8.12.1. `tools/theta/LIB_LICENSES.md` holds the licence texts of its libraries and solvers;
+Theta svcomp27 (version 8.12.1) is under the Apache License 2.0 (`tools/theta/LICENSE`). Source:
+https://github.com/ftsrg/theta, release 8.12.1. `tools/theta/LIB_LICENSES.md` holds the licence texts of its libraries and solvers;
 those under the GPL or LGPL are:
 
 - **Yices 2** 2.6.4 with JavaSMT's JNI bindings, GPL-3.0, statically linking GNU MP (LGPL-3.0 or
@@ -109,21 +108,18 @@ those under the GPL or LGPL are:
   libraries per its `COPYING`), JavaSMT (Apache-2.0), and MathSAT5 5.6.19, whose licence
   (`tools/theta/solvers/mathsat/5.6.19/LICENSE.txt`) allows research and evaluation use only.
 
-## SAF (`tools/saf/`, Zenodo 10.5281/zenodo.24267653), in the archives of the conf variants that run it
+## SAF (`tools/saf/`, Zenodo 10.5281/zenodo.24267653)
 
-The archive built with a `CONF_VARIANT` whose conf runs SAF also holds SAF svcomp27 (version 0.1.0), exactly as its
-Zenodo archive holds it. SAF is under the MIT License (`tools/saf/LICENSE`, "Copyright (c) 2025
+SAF svcomp27 (version 0.1.0) is under the MIT License (`tools/saf/LICENSE`, "Copyright (c) 2025
 SAF Contributors"; the record's licence is MIT too). Source:
 https://github.com/Static-Analyzer-Factory/static-analyzer-factory. Nothing in it is under the GPL
 or LGPL: `bin/saf` links LLVM 21 (Apache-2.0 WITH LLVM-exception) and Z3 (through the Rust crates
 `z3` 0.19.7 and `z3-sys`, MIT) statically, and Rust crates under MIT or Apache-2.0; the archive
 carries no notice files for them. At run time it calls the image's clang-21 and opt-21.
 
+## iekke (`tools/iekke/`, Zenodo 10.5281/zenodo.24279954)
 
-## iekke (`tools/iekke/`, Zenodo 10.5281/zenodo.24279954), in the archive of the conf variant iekke only
-
-The archive built with `CONF_VARIANT=iekke` also holds iekke 2.0, exactly as its Zenodo archive
-holds it; the default archive does not. No part of it is under the GPL or LGPL. Its
+No part of iekke 2.0 is under the GPL or LGPL. Its
 `tools/iekke/License.txt` names Deagle's copyright (Fei He, Zhihang Sun and Hongyu Fan, Tsinghua
 University) and that of the iekke authors (University of Molise, GSSI, Stellenbosch University,
 University of Salerno, Diffblue), says "Except where otherwise noted, Deagle is distributed under

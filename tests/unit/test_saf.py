@@ -72,16 +72,16 @@ def test_saf_s_entry():
     assert spec.tool().name() == "SAF"
 
 
-def test_saf_s_options_are_those_of_the_doi_of_tools_pool_txt():
+def test_saf_s_options_are_those_of_the_doi_of_tools_txt():
     """saf.yml of fm-tools main (since 40b030b2, 16 November 2026): version
     svcomp27 has no benchexec_toolinfo_options, and bench-defs' saf.xml gives
-    none. The DOI is the one tools-pool.txt names, so that a new archive of
+    none. The DOI is the one tools.txt names, so that a new archive of
     SAF is a change of the lock files only."""
-    pool = dict(line.split(": ", 1) for line in (ROOT / "tools-pool.txt").read_text().splitlines()
-                if line and not line.startswith("#"))
+    archive = dict(line.split(": ", 1) for line in (ROOT / "tools.txt").read_text().splitlines()
+                   if line and not line.startswith("#"))
     versions = read_component_versions(str(ROOT / OPTIONS_FILE))
 
-    assert versions["saf"] == ComponentVersion(pool["saf"], "svcomp27", ())
+    assert versions["saf"] == ComponentVersion(archive["saf"], "svcomp27", ())
 
 
 def test_saf_s_tool_info_module_is_benchexec_s_saf_module_with_a_header():

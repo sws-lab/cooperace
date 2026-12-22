@@ -3,17 +3,16 @@
 # SPDX-License-Identifier: MIT
 
 """The build's guard on the conf an archive runs (scripts/sv-comp/submission-conf.py,
-scripts/svcomp-dist.sh): only a conf in the first-verdict mode in every
-property is packed without ALLOW_BRACKET_CONF=1, and a build with CONF_VARIANT
-unset or "default" is refused before anything is built."""
+scripts/svcomp-dist.sh): the default conf is one, and only a conf in the
+first-verdict mode in every property is packed without ALLOW_BRACKET_CONF=1."""
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from support import BRACKET_CONF
 
 from src.cooperace import config
 from src.cooperace.components import REGISTRY
@@ -42,8 +41,12 @@ def test_every_candidate_conf_is_a_submission_conf(variant):
     assert problems_of(ROOT / "conf" / f"svcomp27-{variant}.json") == []
 
 
+def test_the_default_conf_is_a_submission_conf():
+    assert problems_of(ROOT / "conf" / "svcomp27.json") == []
+
+
 def test_the_bracket_conf_is_no_submission_conf():
-    found = problems_of(ROOT / "conf" / "svcomp27.json")
+    found = problems_of(BRACKET_CONF)
 
     assert {f"the strategy for {name} is not in the first-verdict mode (\"firstVerdict\": true)"
             for name in FORMULAS} <= set(found)
@@ -83,24 +86,10 @@ def test_the_uncapped_iekke_of_the_iekke_candidates_ends_by_a_phase_wall_time_li
         assert loaded.phases[-1] == config.Phase(("iekke",), 1.5 * loaded.run_cpu_time_budget + 15)
 
 
-@pytest.mark.parametrize("conf, status", [("svcomp27.json", 1), ("svcomp27-fv-final-saf.json", 0)])
-def test_the_script_exits_1_for_a_bracket_conf_and_0_for_a_submission_conf(conf, status):
-    done = subprocess.run([sys.executable, str(SCRIPT), str(ROOT), str(ROOT / "conf" / conf)],
+@pytest.mark.parametrize("arguments, status", [([str(BRACKET_CONF)], 1), ([], 0)], ids=["bracket", "default"])
+def test_the_script_exits_1_for_a_bracket_conf_and_0_for_the_default_conf(arguments, status):
+    done = subprocess.run([sys.executable, str(SCRIPT), str(ROOT), *arguments],
                           capture_output=True, text=True, timeout=60, check=False)
 
     assert done.returncode == status, done.stderr
     assert (done.stderr == "") == (status == 0)
-
-
-@pytest.mark.parametrize("variant", [None, "default"])
-def test_a_build_without_a_variant_or_with_default_is_refused_before_anything_is_built(variant):
-    env = {key: value for key, value in os.environ.items() if key not in ("CONF_VARIANT", "ALLOW_BRACKET_CONF")}
-    if variant is not None:
-        env["CONF_VARIANT"] = variant
-
-    done = subprocess.run(["bash", str(ROOT / "scripts" / "svcomp-dist.sh")], env=env, capture_output=True,
-                          text=True, timeout=60, check=False)
-
-    assert done.returncode == 1
-    assert done.stderr.startswith("Refusing to build: CONF_VARIANT is unset or default")
-    assert "ALLOW_BRACKET_CONF=1" in done.stderr

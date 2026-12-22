@@ -103,7 +103,7 @@ def test_iekke_s_options_and_lock_line_are_those_of_version_2_0_of_its_fm_tools_
     archive, pool = download_tools_lock(ROOT)
 
     assert versions["iekke"] == ComponentVersion(DOI, "2.0", ())
-    assert pool["iekke"] == DOI and "iekke" not in archive
+    assert archive["iekke"] == DOI and "iekke" not in pool
     assert "iekke" not in (ROOT / "tools-unlisted.txt").read_text().split("#")[-1]
 
 
@@ -350,12 +350,12 @@ def test_the_iekke_conf_runs_iekke_alone_first_in_every_property_in_the_first_ve
         assert loaded.bracket_of("iekke", "true") is not None and loaded.bracket_of("iekke", "false") is not None
 
 
-def test_the_iekke_conf_adds_only_iekke_to_the_archive():
+def test_the_archive_has_every_component_of_the_iekke_conf_but_sv_sanitizers():
     archive, pool = download_tools_lock(ROOT)
     names = {name for loaded in config.load_strategies(IEKKE_CONF, REGISTRY).values() for name in loaded.tools}
 
-    assert {REGISTRY[name].directory for name in names} - set(archive) == {"iekke"}
-    assert "iekke" in pool
+    assert {REGISTRY[name].directory for name in names} - set(archive) == {"sv-sanitizers"}
+    assert "sv-sanitizers" in pool
 
 
 @pytest.mark.parametrize("rule", [

@@ -1,0 +1,49 @@
+{
+    "properties": {
+        "no-data-race": {
+            "phases":        [{"tools": ["Goblint", "IKOS-ConC"], "wallTimeLimit": 120}, ["Dartagnan"]],
+            "cpuTimeLimits": {"Goblint": 30, "IKOS-ConC": 60},
+            "memoryLimits":  {"Goblint": "35%", "IKOS-ConC": "30%", "Dartagnan": "80%"},
+            "runCpuTimeBudget": 870,
+            "answers":       [["Goblint:true", "IKOS-ConC:true"], ["IKOS-ConC:false"], ["Dartagnan"]],
+            "witnesses":     ["IKOS-ConC", "Dartagnan"],
+            "ignoreIfCalls": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"],
+                              "Dartagnan:true": ["pthread_mutexattr_settype"]}
+        },
+        "unreach-call": {
+            "phases":        [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
+                              ["ULTIMATE GemCutter", "Dartagnan"]],
+            "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30},
+            "memoryLimits":  {"sv-sanitizers": "45%", "Goblint": "45%", "ULTIMATE GemCutter": "60%", "Dartagnan": "35%"},
+            "runCpuTimeBudget": 870,
+            "answers":       [["Goblint:true"], ["ULTIMATE GemCutter:true", "Dartagnan:false"],
+                              ["sv-sanitizers:false"]],
+            "witnesses":     ["ULTIMATE GemCutter", "Goblint", "Dartagnan", "sv-sanitizers"],
+            "ignoreIfCalls": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"]}
+        },
+        "no-overflow": {
+            "phases":        [{"tools": ["Goblint"], "wallTimeLimit": 45},
+                              ["ULTIMATE GemCutter", "Deagle"]],
+            "cpuTimeLimits": {"Goblint": 30},
+            "memoryLimits":  {"Goblint": "90%", "ULTIMATE GemCutter": "80%", "Deagle": "15%"},
+            "runCpuTimeBudget": 870,
+            "answers":       [["Goblint:true"], ["ULTIMATE GemCutter", "Deagle:false"]],
+            "witnesses":     ["ULTIMATE GemCutter", "Goblint", "Deagle"],
+            "ignoreIfCalls": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy",
+                                        "pthread_once", "pthread_mutexattr_settype"]}
+        },
+        "valid-memsafety": {
+            "phases":        [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
+                              {"tools": ["Deagle", "ULTIMATE GemCutter"], "wallTimeLimit": 150}, ["Deagle"]],
+            "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30, "ULTIMATE GemCutter": 60},
+            "memoryLimits":  {"sv-sanitizers": "45%", "Goblint": "45%", "Deagle": "55%", "ULTIMATE GemCutter": "40%"},
+            "runCpuTimeBudget": 870,
+            "answers":       [["Goblint:true"], ["Deagle:false", "sv-sanitizers:false", "ULTIMATE GemCutter:false"],
+                              ["Deagle:true"]],
+            "witnesses":     ["Deagle", "sv-sanitizers"],
+            "vetoWindows":   {"Deagle:true": ["ULTIMATE GemCutter"]},
+            "ignoreIfCalls": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy",
+                                        "pthread_once", "pthread_mutexattr_settype"]}
+        }
+    }
+}

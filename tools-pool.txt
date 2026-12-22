@@ -1,19 +1,13 @@
 # The components of CoOpeRace's registry that are not in the SV-COMP archive:
-# one "<fm-tools name>: <doi>" line each. iekke, Theta and SAF are in the
-# SV-COMP 2027 archives fm-tools registers on 18 November 2026 (Theta's in
-# fm-tools !1499). ULTIMATE Automizer and CPAchecker are in earlier SV-COMP 2027
-# archives, which no conf variant runs. The others are in the version each
-# ran in the Verification track of SV-COMP 2026: nacpa (2.1.1), RacerF
-# (svcomp26) and ULTIMATE Taipan (svcomp26), each of which has a newer 2027
-# version that this file does not name. scripts/download-tools.py --pool
-# installs them into tools/; scripts/svcomp-dist.sh packs only tools.txt,
-# and, for a conf variant (CONF_VARIANT), also the components of this file that
-# its conf names.
+# one "<fm-tools name>: <doi>" line each. scripts/download-tools.py --pool
+# installs them into tools/ too. scripts/svcomp-dist.sh packs tools.txt and,
+# for a conf other than the default (CONF_VARIANT), also the components of this
+# file that the conf names. sv-sanitizers, ULTIMATE Automizer and CPAchecker
+# are in archives of SV-COMP 2027; nacpa (2.1.1), RacerF (svcomp26) and
+# ULTIMATE Taipan (svcomp26) are in the archives that ran in SV-COMP 2026.
+sv-sanitizers: 10.5281/zenodo.24117367
 uautomizer: 10.5281/zenodo.24133222
-iekke: 10.5281/zenodo.24279954
 utaipan: 10.5281/zenodo.17735313
 nacpa: 10.5281/zenodo.17734971
 cpachecker: 10.5281/zenodo.24218973
 racerf: 10.5281/zenodo.17589798
-theta: 10.5281/zenodo.24339979
-saf: 10.5281/zenodo.24267653
