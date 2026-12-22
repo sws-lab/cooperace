@@ -8,8 +8,8 @@ data model, the time budget CoOpeRace passes its wrapper (DEAGLE_BUDGET,
 ComponentSpec.budget_variable), the status that BenchExec's iekke module
 gives its real output and which of those CoOpeRace accepts, which of its
 witness files count, and the test conf conf/svcomp27-iekke.json against the
-rules for the competition's limits, the invariant of cooperace/D15 and the
-first-verdict scenarios.
+rules for the competition's limits, the invariant that no verdict is
+synthesized, and the first-verdict scenarios.
 
 tests/unit/iekke-output holds (as .out files) the output of iekke 24279954 run
 by CoOpeRace (conf/svcomp27-iekke.json limits, BenchExec 4e89886c in the
@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 import test_config
 import test_first_verdict
-import test_no_synthesized_verdicts as d15
+import test_no_synthesized_verdicts as synthesized
 
 from src.cooperace import components, config, execution, strategy, witnesses
 from src.cooperace.components import (
@@ -378,13 +378,13 @@ def fast(monkeypatch):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("property_name", d15.PROPERTIES)
-def test_d15_on_the_iekke_conf(property_name, tmp_path, monkeypatch, capsys, fast):
-    """The invariant of cooperace/D15 (test_no_synthesized_verdicts.py) on the
-    strategies of the iekke conf, 30 scenarios per property."""
-    monkeypatch.setitem(d15.CONFS, "svcomp27-iekke", IEKKE_CONF)
-    monkeypatch.setitem(d15.SCENARIOS, "svcomp27-iekke", d15.SCENARIOS_PER_PROPERTY // 2)
-    d15.test_a_definite_result_is_a_component_s_accepted_verdict_and_otherwise_unknown(
+@pytest.mark.parametrize("property_name", synthesized.PROPERTIES)
+def test_no_synthesized_verdicts_on_the_iekke_conf(property_name, tmp_path, monkeypatch, capsys, fast):
+    """The invariant of test_no_synthesized_verdicts.py on the strategies of the
+    iekke conf, 30 scenarios per property."""
+    monkeypatch.setitem(synthesized.CONFS, "svcomp27-iekke", IEKKE_CONF)
+    monkeypatch.setitem(synthesized.SCENARIOS, "svcomp27-iekke", synthesized.SCENARIOS_PER_PROPERTY // 2)
+    synthesized.test_a_definite_result_is_a_component_s_accepted_verdict_and_otherwise_unknown(
         "svcomp27-iekke", property_name, tmp_path, monkeypatch, capsys, None)
 
 

@@ -67,14 +67,15 @@ A DOI that fm-tools no longer lists is refused, unless the tracked file
 tools-unlisted.txt names it as an exception, one "<name>: <doi> <commit>" line
 per component, where <commit> is a commit of fm-tools main whose entry still
 lists the DOI. CoOpeRace bundles the newest archive of a component that the
-organizers have run in a pre-run on the current task set (cooperace/D13); when
-fm-tools has since registered a newer archive that has not run yet, the
-bundled DOI is gone from fm-tools main. For such a component the script reads
-its version and options from the entry at <commit> (`git show` in
-`--fm-tools-dir`, which must have <commit> in the history of its HEAD, or
-gitlab.com at that commit), says so on one line beginning "EXCEPTION", and
-refuses the exception once fm-tools main lists the DOI again, or when it names
-another DOI than the lock file or a component of no lock file.
+organizers have run in a pre-run on the current task set, so that every
+component it runs has results to choose the conf by; when fm-tools has since
+registered a newer archive that has not run yet, the bundled DOI is gone from
+fm-tools main. For such a component the script reads its version and options
+from the entry at <commit> (`git show` in `--fm-tools-dir`, which must have
+<commit> in the history of its HEAD, or gitlab.com at that commit), says so on
+one line beginning "EXCEPTION", and refuses the exception once fm-tools main
+lists the DOI again, or when it names another DOI than the lock file or a
+component of no lock file.
 
 A third lock file, tools-checkers.txt, names the checkers the archive bundles
 beside its components: WitnessLint, which src/cooperace/witnesslint.py runs as

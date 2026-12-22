@@ -2,8 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""No synthesized verdicts (cooperace/D15): CoOpeRace reports `true` or
-`false(...)` only if a component produced that answer.
+"""No synthesized verdicts: CoOpeRace reports `true` or `false(...)` only if a
+component produced that answer, never because the time ran out or because no
+component found a violation.
 
 For every strategy of conf/svcomp27.json and of conf/svcomp27-theta.json (the
 conf variant with Theta, scripts/svcomp-dist.sh CONF_VARIANT=theta), cli.run (and so strategy.execute)
@@ -173,8 +174,7 @@ def test_a_definite_result_is_a_component_s_accepted_verdict_and_otherwise_unkno
     task.write_text("int main(void) { return 0; }\n")
     monkeypatch.chdir(tmp_path)
     names = {REGISTRY[tool].tool().name(): tool for tool in root.tools}
-    #The default conf keeps the seeds it had before the variant was added
-    rng = random.Random(f"D15 {property_name}" if conf_name == "svcomp27" else f"D15 {conf_name} {property_name}")
+    rng = random.Random(f"synthesized verdicts {conf_name} {property_name}")
     definite = unknown = 0
 
     for number in range(SCENARIOS[conf_name]):
