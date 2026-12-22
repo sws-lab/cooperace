@@ -54,27 +54,29 @@ would change; given `--fm-tools-dir`, it also compares the options with the
 fm-tools entries. `--dry-run` also looks up the DOIs in fm-tools, and fails on
 one that fm-tools does not list, but changes nothing.
 
-Without `--fm-tools-dir` the entries are read from the main branch of
-fm-tools, so a DOI that only an open merge request adds is not found there
-and the script stops. tools.txt names one: Deagle's svcomp27, proposed in
-fm-tools !1181. Such a version is installed from a clone of fm-tools with
-the merge request merged, passed as `--fm-tools-dir`:
+Without `--fm-tools-dir` the entries are read from gitlab.com at one commit
+of fm-tools, FM_TOOLS_REVISION, where they list every archive of tools.txt:
+fm-tools' main branch replaces the DOI of a version when a newer archive is
+registered. To take a newer archive, name its DOI in the lock file and in
+FM_TOOLS_REVISION a commit that lists it. A DOI that only an open merge request
+adds is installed from a clone of fm-tools with that request merged, passed as
+`--fm-tools-dir`:
 
-    git fetch origin main refs/merge-requests/1181/head:refs/mr/1181
-    git switch -c with-mrs origin/main && git merge refs/mr/1181
+    git fetch origin main refs/merge-requests/NNN/head:refs/mr/NNN
+    git switch -c with-mrs origin/main && git merge refs/mr/NNN
 
-A DOI that fm-tools no longer lists is refused, unless the tracked file
+A DOI that the entries do not list is refused, unless the tracked file
 tools-unlisted.txt names it as an exception, one "<name>: <doi> <commit>" line
-per component, where <commit> is a commit of fm-tools main whose entry still
+per component, where <commit> is a commit of fm-tools main whose entry
 lists the DOI. CoOpeRace bundles the newest archive of a component that the
 organizers have run in a pre-run on the current task set, so that every
 component it runs has results to choose the conf by; when fm-tools has since
 registered a newer archive that has not run yet, the bundled DOI is gone from
-fm-tools main. For such a component the script reads its version and options
+its entry. For such a component the script reads its version and options
 from the entry at <commit> (`git show` in `--fm-tools-dir`, which must have
 <commit> in the history of its HEAD, or gitlab.com at that commit), says so on
-one line beginning "EXCEPTION", and refuses the exception once fm-tools main
-lists the DOI again, or when it names another DOI than the lock file or a
+one line beginning "EXCEPTION", and refuses the exception where the entries
+list the DOI after all, or when it names another DOI than the lock file or a
 component of no lock file.
 
 A third lock file, tools-checkers.txt, names the checkers the archive bundles
@@ -94,13 +96,14 @@ import sys
 import urllib.request
 from pathlib import Path
 
-FM_TOOLS_DATA_URL = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/main/data/"
 ROOT = Path(__file__).resolve().parent.parent
 DOI_FILE = ROOT / "tools.txt"
 POOL_FILE = ROOT / "tools-pool.txt"
 UNLISTED_FILE = ROOT / "tools-unlisted.txt"
 CHECKERS_FILE = ROOT / "tools-checkers.txt"
 FM_TOOLS_RAW_URL = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/{revision}/data/"
+# The commit of fm-tools (main on 3 December 2026) whose entries are read without --fm-tools-dir
+FM_TOOLS_REVISION = "204bdb6006e3240bb8614c19101504e2eb22519b"
 OPTIONS_FILE = ROOT / "tools-options.json"
 TOOLS_ROOT = ROOT / "tools"
 RECORD_NAME = ".doi"
@@ -283,17 +286,13 @@ def options_text(wanted: dict[str, str], records: dict[str, dict]) -> str:
 
 def load_fm_tool_data(name: str, fm_tools_dir: Path | None) -> dict:
     """The data of the fm-tools entry `name`: data/<name>.yml of the checkout
-    `fm_tools_dir` if given, else of the main branch of the fm-tools
-    repository on gitlab.com."""
+    `fm_tools_dir` if given, else of the fm-tools repository on gitlab.com at
+    FM_TOOLS_REVISION."""
     import yaml
 
-    if fm_tools_dir is not None:
-        text = (fm_tools_dir / "data" / f"{name}.yml").read_text()
-    else:
-        request = urllib.request.Request(f"{FM_TOOLS_DATA_URL}{name}.yml", headers={"Accept": "application/x-yaml"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            text = response.read().decode()
-    return yaml.safe_load(text)
+    if fm_tools_dir is None:
+        return load_fm_tool_data_at(name, None, FM_TOOLS_REVISION)
+    return yaml.safe_load((fm_tools_dir / "data" / f"{name}.yml").read_text())
 
 
 def load_fm_tool_data_at(name: str, fm_tools_dir: Path | None, revision: str) -> dict:

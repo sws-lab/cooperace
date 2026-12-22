@@ -9,7 +9,7 @@
     scripts/sv-comp/fmtools-entry.py [--entry PATH_OR_URL] [--year 2027] OUTPUT_DIR
 
 The entry (data/cooperace.yml of fm-tools) is a local file, or a URL that is
-downloaded; the default is the file on fm-tools' branch `cooperace-2027`. The
+downloaded; the default is the file on fm-tools' main branch. The
 versions taken are those that the participations of SV-COMP YEAR and Test-Comp
 YEAR name as `tool_version` and that have no `full_container_images`, the
 selection that fm-tools' CI jobs `check-valid-required-packages-YEAR` and
@@ -35,7 +35,7 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_ENTRY = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/cooperace-2027/data/cooperace.yml"
+DEFAULT_ENTRY = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/main/data/cooperace.yml"
 
 
 def load_entry(location: str) -> dict:

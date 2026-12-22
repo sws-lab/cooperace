@@ -75,11 +75,11 @@ def test_every_component_has_a_task_limit_and_sv_sanitizers_that_of_a_program():
 
 def test_the_options_of_the_svcomp27_components_are_those_of_their_fm_tools_entries():
     """The benchexec_toolinfo_options of version svcomp27 of goblint.yml, dartagnan.yml,
-    sv-sanitizers.yml, ugemcutter.yml and ikos-conc.yml in fm-tools main 626c0fb2 (19 November
-    2026), and, for the archives that fm-tools main does not list (tools-unlisted.txt), of version
-    svcomp27 of deagle.yml at the head 49fd819f of fm-tools !1503, of uautomizer.yml in b7ccdb13
-    and of version 4.2.2-5072-g4453227651 of cpachecker.yml in 05bf3109 (iekke's in
-    test_iekke.py). Theta's are checked in test_theta.py, SAF's in test_saf.py."""
+    deagle.yml, sv-sanitizers.yml, ugemcutter.yml and ikos-conc.yml at the commit of fm-tools that
+    scripts/download-tools.py reads, and, for the archives that these entries do not list
+    (tools-unlisted.txt), of uautomizer.yml in b7ccdb13 and of version 4.2.2-5072-g4453227651 of
+    cpachecker.yml in 05bf3109. iekke's are checked in test_iekke.py, Theta's in test_theta.py and
+    SAF's in test_saf.py."""
     versions = read_component_versions(str(ROOT / OPTIONS_FILE))
 
     assert versions["goblint"] == ComponentVersion("10.5281/zenodo.24288102", "svcomp27",
@@ -99,7 +99,7 @@ def test_every_exception_of_tools_unlisted_names_a_component_of_a_lock_file_with
     archive, pool = download_tools.read_lock_files(ROOT / "tools.txt", ROOT / "tools-pool.txt")
     exceptions = download_tools.read_unlisted_file(ROOT / "tools-unlisted.txt")
 
-    assert set(exceptions) == {"deagle", "uautomizer", "cpachecker"}
+    assert set(exceptions) == {"uautomizer", "cpachecker"}
     for name, (doi, _commit) in exceptions.items():
         assert {**archive, **pool}[name] == doi
 

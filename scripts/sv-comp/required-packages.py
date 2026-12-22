@@ -17,7 +17,7 @@ components here, with the first version of their DOI
 For every component of tools.txt, the components of the SV-COMP archive (not
 those of tools-pool.txt, which are not packed), the script reads its fm-tools
 entry, data/<name>.yml, from the checkout DIR or, without `--fm-tools-dir`,
-from fm-tools' main branch on gitlab.com, and takes the version whose `doi` is
+from gitlab.com at the commit scripts/download-tools.py reads, and takes the version whose `doi` is
 the DOI that tools.txt names, or, for a component that tools-unlisted.txt
 names with that DOI and whose DOI fm-tools main no longer lists, the version
 of its entry at the commit named there. `--tools` takes another lock file,

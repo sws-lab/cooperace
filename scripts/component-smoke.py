@@ -75,6 +75,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TASKS_FILE = ROOT / "scripts" / "component-smoke-tasks.tsv"
 INSIDE_SCRIPT = ROOT / "scripts" / "component-smoke-inside.sh"
 STATIC_CHECK = ROOT / "scripts" / "archive-static-check.py"
+INSTALLER = ROOT / "scripts" / "download-tools.py"
 ZENODO_API = "https://zenodo.org/api/records/{record}"
 FM_TOOLS_DATA_URL = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/main/data/{name}.yml"
 DOI_PREFIX = "10.5281/zenodo."
@@ -278,6 +279,16 @@ def fm_tools_data(name: str, fm_tools_dir: Path | None, revision: str | None = N
     return yaml.safe_load(text) if text else None
 
 
+def load_script(name: str, path: Path):
+    """The Python file `path` as the module `name`."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def verifier_versions(data: dict) -> list[dict]:
     """The versions of an fm-tools entry that are not witness validators."""
     return [entry for entry in data.get("versions") or [] if isinstance(entry, dict)
@@ -290,6 +301,25 @@ def version_for(data: dict | None, doi: str) -> dict | None:
         if str(entry.get("doi")) == doi:
             return entry
     return None
+
+
+def find_version(component: str, doi: str, data: dict | None, unlisted: dict[str, tuple[str, str]],
+                 fm_tools_dir: Path | None) -> tuple[dict, str]:
+    """The verifier version of `component` with the DOI `doi` and where it was found: in the entry `data`,
+    else, since fm-tools replaces a version's DOI when a newer archive is registered, in the entry at the
+    commit that tools-unlisted.txt (`unlisted`) names for this archive, or that scripts/download-tools.py
+    reads."""
+    entry = version_for(data, doi)
+    if entry is not None:
+        return entry, "fm-tools " + ("main" if fm_tools_dir is None else str(fm_tools_dir))
+    commits = [(load_script("download_tools", INSTALLER).FM_TOOLS_REVISION, "scripts/download-tools.py")]
+    if component in unlisted and unlisted[component][0] == doi:
+        commits.insert(0, (unlisted[component][1], "tools-unlisted.txt"))
+    for commit, named_by in commits:
+        entry = version_for(fm_tools_data(component, fm_tools_dir, commit), doi)
+        if entry is not None:
+            return entry, f"fm-tools {commit} ({named_by})"
+    raise SmokeError(f"fm-tools lists {doi} for no verifier version of {component}")
 
 
 @dataclass
@@ -393,17 +423,9 @@ def resolve_archive(component: str, archive_arg: str | None, tree: Path, work: P
         doi = None
     local = Path(archive_arg) if doi is None and archive_arg else None
 
-    # The fm-tools version: of the entry now, else of the commit tools-unlisted.txt names
     entry, source = None, ""
     if doi is not None:
-        entry = version_for(data, doi)
-        source = "fm-tools " + ("main" if fm_tools_dir is None else str(fm_tools_dir))
-        if entry is None and component in unlisted and unlisted[component][0] == doi:
-            commit = unlisted[component][1]
-            entry = version_for(fm_tools_data(component, fm_tools_dir, commit), doi)
-            source = f"fm-tools {commit} (tools-unlisted.txt)"
-        if entry is None:
-            raise SmokeError(f"fm-tools lists {doi} for no verifier version of {component}")
+        entry, source = find_version(component, doi, data, unlisted, fm_tools_dir)
     elif local is not None and local.is_dir():
         recorded = (local / ".doi").read_text().strip() if (local / ".doi").is_file() else None
         if not recorded:
@@ -456,13 +478,7 @@ def resolve_archive(component: str, archive_arg: str | None, tree: Path, work: P
 def resolve_installed(component, directory, doi, data, unlisted, fm_tools_dir) -> Archive:
     """The Archive of a directory that download-tools.py installed (its
     .doi names the DOI); it is run where it is, read-only."""
-    entry = version_for(data, doi)
-    source = "fm-tools " + ("main" if fm_tools_dir is None else str(fm_tools_dir))
-    if entry is None and component in unlisted and unlisted[component][0] == doi:
-        entry = version_for(fm_tools_data(component, fm_tools_dir, unlisted[component][1]), doi)
-        source = f"fm-tools {unlisted[component][1]} (tools-unlisted.txt)"
-    if entry is None:
-        raise SmokeError(f"fm-tools lists {doi} (from {directory}/.doi) for no verifier version of {component}")
+    entry, source = find_version(component, doi, data, unlisted, fm_tools_dir)
     return Archive(component, doi, directory, str(entry["version"]),
                    [str(option) for option in entry.get("benchexec_toolinfo_options") or []],
                    {"doi": doi, "source": f"installed directory {directory}"}, source,
@@ -479,11 +495,7 @@ def stamp() -> str:
 def static_checks(component: str, directory: Path) -> list[tuple[str, str]]:
     """[(severity, line)] of scripts/archive-static-check.py on `directory`
     ("ok", "FAIL" or "warn"); one "note" if it has no checks for `component`."""
-    import importlib.util  # noqa: PLC0415
-
-    spec = importlib.util.spec_from_file_location("archive_static_check", STATIC_CHECK)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_script("archive_static_check", STATIC_CHECK)
     if component not in module.COMPONENTS:
         return [("note", f"{component}: archive-static-check.py has no checks for it")]
     import contextlib  # noqa: PLC0415

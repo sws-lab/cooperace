@@ -14,10 +14,9 @@ CoOpeRace reads the options from that file and refuses to run a component whose 
 the DOI recorded there. `scripts/download-tools.py --check` says whether `tools/` and `tools-options.json`
 match the lock files.
 Each component is bundled in the newest archive that the organizers have run in a pre-run on the current
-task set. Where fm-tools has since registered a newer archive, fm-tools main no longer lists the bundled
-DOI, and the script refuses it unless [`tools-unlisted.txt`](tools-unlisted.txt) names it with the fm-tools
-commit whose entry still lists it; the script then reads the version and options at that commit and says
-so on a line beginning `EXCEPTION`.
+task set. fm-tools lists a newer archive in its place once one is registered, so the script reads the entries
+at one commit of fm-tools, which lists the archives of `tools.txt`. [`tools-unlisted.txt`](tools-unlisted.txt)
+names the archives of the pool that need another commit; the script says so on a line beginning `EXCEPTION`.
 
 The goal of the CoOpeRace project is to identify the ultimate state-of-the-art in race freedom verification,
 attempt better ways of communicating intermediate results between tools, and 
@@ -141,7 +140,7 @@ CoOpeRace runs every component through BenchExec's `RunExecutor` in its containe
 1. Check the archive in the two environments in which fm-tools' CI checks it before it can be
    registered (`ci/.gitlab-ci.yml` of fm-tools):
    ```bash
-   make svcomp FMTOOLS_ENTRY=<path or URL of fm-tools' data/cooperace.yml>
+   make svcomp
    ```
    The archive runs the default conf, `conf/svcomp27.json`; `CONF_VARIANT=<name>` packs
    `conf/svcomp27-<name>.json` in its place (`conf/README.md`). The conf must be a submission conf, in the
@@ -149,9 +148,8 @@ CoOpeRace runs every component through BenchExec's `RunExecutor` in its containe
    ([`scripts/sv-comp/submission-conf.py`](scripts/sv-comp/submission-conf.py)); the build refuses
    a conf of the bracket mode unless `ALLOW_BRACKET_CONF=1`, which builds an archive for comparison whose
    `VERSION` ends in `bracket-conf` and which must never be submitted.
-   Without `FMTOOLS_ENTRY`, the file on fm-tools' branch `cooperace-2027` is read, which fm-tools no
-   longer has, so give the entry.
-   [`scripts/sv-comp/fmtools-entry.py`](scripts/sv-comp/fmtools-entry.py) reads from it the version
+   [`scripts/sv-comp/fmtools-entry.py`](scripts/sv-comp/fmtools-entry.py) reads from CoOpeRace's entry in
+   fm-tools, `data/cooperace.yml` on its main branch or `FMTOOLS_ENTRY=<path or URL>`, the version
    that the SV-COMP 2027 participation names as `tool_version`, as the CI does, and that version's
    `required_ubuntu_packages`; it fails if the version has `full_container_images`, for which the CI
    checks no package. The archive is built with that version's name in its `VERSION`. Then two images

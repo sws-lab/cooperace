@@ -269,6 +269,24 @@ def test_unpack_keeps_modes_and_wants_one_top_directory(tmp_path, monkeypatch):
         cs.unpack(two, tmp_path / "other", "tool")
 
 
+def test_an_archive_fm_tools_no_longer_lists_is_found_at_the_commit_the_installer_reads(monkeypatch):
+    """The archive tools.txt names, once a newer one has taken its place in fm-tools' entry: found at the
+    commit of tools-unlisted.txt if it names this archive, else at the one of scripts/download-tools.py."""
+    def entry(doi):
+        return {"versions": [{"version": "svcomp27", "doi": doi}]}
+
+    revision = cs.load_script("download_tools", cs.INSTALLER).FM_TOOLS_REVISION
+    at = {revision: entry("bundled"), "c0ffee": entry("older")}
+    monkeypatch.setattr(cs, "fm_tools_data", lambda name, directory, commit: at[commit])
+    now, unlisted = entry("newest"), {"goblint": ("older", "c0ffee")}
+    assert cs.find_version("goblint", "newest", now, unlisted, None)[1] == "fm-tools main"
+    assert cs.find_version("goblint", "bundled", now, unlisted, None) \
+        == (entry("bundled")["versions"][0], f"fm-tools {revision} (scripts/download-tools.py)")
+    assert cs.find_version("goblint", "older", now, unlisted, None)[1] == "fm-tools c0ffee (tools-unlisted.txt)"
+    with pytest.raises(cs.SmokeError, match="lists unknown for no verifier version of goblint"):
+        cs.find_version("goblint", "unknown", now, unlisted, None)
+
+
 def test_the_task_file_names_known_components_and_properties():
     rows = [row for component in ("goblint", "dartagnan", "sv-sanitizers", "deagle", "ugemcutter", "ikos-conc")
             for row in cs.read_tasks(cs.TASKS_FILE, component, None)]
