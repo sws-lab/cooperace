@@ -400,6 +400,8 @@ def accepted(root, property_name, tool, status, reason, text, lint=False):
 def fast(monkeypatch):
     monkeypatch.setattr(strategy, "WAIT_SECONDS", 0.01)
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
+    #Not the CPU time of the session pytest runs in, which can exceed the confs' budget
+    monkeypatch.setattr(witnesslint, "run_cpu_seconds", lambda: 0.0)
 
 
 @pytest.mark.slow

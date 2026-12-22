@@ -25,7 +25,7 @@ import test_config
 import test_first_verdict
 import test_no_synthesized_verdicts as synthesized
 
-from src.cooperace import components, config, execution, strategy, witnesses
+from src.cooperace import components, config, execution, strategy, witnesses, witnesslint
 from src.cooperace.components import (
     OPTIONS_FILE,
     PROGRAM_TASK_LIMIT,
@@ -374,6 +374,8 @@ def test_the_iekke_conf_keeps_the_rules_for_the_competition_s_limits(rule):
 def fast(monkeypatch):
     monkeypatch.setattr(strategy, "WAIT_SECONDS", 0.01)
     monkeypatch.setattr(execution, "task_limit_supported", lambda: True)
+    #As in test_first_verdict: not the CPU time of the session pytest runs in
+    monkeypatch.setattr(witnesslint, "run_cpu_seconds", lambda: 0.0)
 
 
 @pytest.mark.slow
