@@ -13,11 +13,9 @@ dependencies = ["PyYAML"]
 
 [project.optional-dependencies]
 # The helper scripts that download components (scripts/download-tools.py,
-# scripts/download-validators.py), upload the archive (scripts/sv-comp/
-# upload-zenodo.py) and fetch the SV-COMP 2025 results
-# (src/tool_combinations/download_results.py). None of them runs in the
-# competition.
-scripts = ["fm-tools", "requests", "beautifulsoup4", "PyYAML"]
+# scripts/download-validators.py) and upload the archive (scripts/sv-comp/
+# upload-zenodo.py). None of them runs in the competition.
+scripts = ["fm-tools", "requests", "PyYAML"]
 
 [dependency-groups]
 # What the checks of .github/workflows/ci.yml install: `pip install --group dev`

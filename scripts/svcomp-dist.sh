@@ -82,11 +82,13 @@ DESCRIBE="$(git describe --always --dirty)"
 rm -rf "${DIST}"
 mkdir -p "${DIST}/tools"
 
-git archive "${TREE}" cooperace src conf lib LICENSE LICENSES/GPL-2.0-only.txt LICENSES/GPL-3.0-or-later.txt \
+git archive "${TREE}" cooperace src conf lib LICENSE LICENSES/GPL-2.0-only.txt \
   README.md docs THIRD-PARTY-SOURCES.md tools.txt tools-options.json tools-checkers.txt \
   tests/properties/no-data-race.prp tests/no-data-race/00-sanity_09-include.i \
   tests/witnesslint/program.c tests/witnesslint/valid.witness.yml tests/witnesslint/invalid.witness.yml \
   | tar -x -C "${DIST}"
+# No file of the repository is under GPL-3.0, so REUSE does not allow its text in LICENSES/.
+git show "${TREE}:scripts/sv-comp/LICENSES/GPL-3.0-or-later.txt" > "${DIST}/LICENSES/GPL-3.0-or-later.txt"
 git show "${TREE}:scripts/sv-comp/smoketest.sh" > "${DIST}/smoketest.sh"
 chmod +x "${DIST}/smoketest.sh"
 

@@ -30,7 +30,7 @@ From a checkout of this repository:
 
 ```bash
 sudo add-apt-repository ppa:sosy-lab/benchmarking && sudo apt install benchexec python3-venv
-python3 -m venv .venv && .venv/bin/pip install fm-tools requests beautifulsoup4 PyYAML
+python3 -m venv .venv && .venv/bin/pip install fm-tools requests PyYAML
 .venv/bin/python scripts/sv-comp/required-packages.py | xargs sudo apt install -y   # what the components need
 .venv/bin/python scripts/download-tools.py              # the eight components, 840 MB from Zenodo, into tools/
 ./cooperace-run --prop tests/properties/no-data-race.prp tests/no-data-race/00-sanity_09-include.i
@@ -66,8 +66,6 @@ byte for byte from the table of pre-run results, which is attached to the releas
 - `docs/`: [running CoOpeRace, its tests and its known limits](docs/running.md),
   [the components](docs/components.md), their lock files and licenses, and
   [building and uploading the SV-COMP archive](docs/archive.md).
-- [`src/tool_combinations/`](src/tool_combinations/README.md): downloading the results of an earlier SV-COMP and
-  scoring combinations of its tools; [`svcomp2025_results/`](svcomp2025_results/README.md) holds results of 2025.
 
 ## How to cite
 
