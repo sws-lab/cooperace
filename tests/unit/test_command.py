@@ -95,9 +95,9 @@ def test_the_environment_of_the_module_is_applied(tmp_path, make_runner, monkeyp
 
 @pytest.mark.parametrize("name", ["Goblint", "Dartagnan", "ULTIMATE Automizer"])
 def test_the_components_of_svcomp26_run_in_their_directory_with_cooperace_s_environment(name):
-    """What the modules of BenchExec 3.31 return: os.curdir and {}. So the
-    working directory is tools/<directory>, the directory of the executable
-    of each of the three, as before cmdline_for_run was used."""
+    """The tool-info modules of the three return os.curdir and {} from
+    working_directory() and environment(), so each runs in tools/<directory>,
+    the directory of its executable."""
     spec = REGISTRY[name]
     runner = ComponentRunner("/dev/null", "/dev/null", "ILP32")
     if runner.installation_problems([name]):

@@ -6,11 +6,13 @@
 ComponentRunner.run_component returns, and so delivers, only a file that
 counts.
 
-tests/unit/witnesses holds copies, unchanged, of four witnesses that
-sv-sanitizers 0.3.0 and Dartagnan svcomp27 wrote on no-data-race tasks of
-sv-benchmarks (format 2.2, violation_sequence; the input_files are paths on
-the machine they were run on). The 2027 validators confirmed each of them.
-The failing witnesses below are made from them by changing one field."""
+tests/unit/witnesses holds witnesses that components wrote on tasks of
+sv-benchmarks. PASSING are violation witnesses of format 2.2 for no-data-race:
+two of sv-sanitizers 0.3.0 and two of Dartagnan svcomp27, which the validators
+of SV-COMP 2027 confirmed, and one of IKOS-ConC svcomp27. In the first four and
+in Goblint's, the paths of the files are changed to those of the competition's
+machines (/home/cwd). The failing witnesses below are made from them by
+changing one field."""
 import copy
 import json
 import os
@@ -163,11 +165,11 @@ def test_a_correctness_witness_of_2_0_to_2_3_passes_for_a_true_of_unreach_call()
                             "no-overflow", "true")
 
 
-# Goblint svcomp27's witnesses for a true:
-# with witness.yaml.entry-types ["ghost_instrumentation"], one ghost_instrumentation
+# Witnesses of Goblint (tags/svcomp27-0-gfabf66229) for a true. With
+# witness.yaml.entry-types ["ghost_instrumentation"], it writes one ghost_instrumentation
 # entry of format 2.1 (WitnessLint 2.3 accepts it); with its default options, the same
 # entry beside an invariant_set entry of format 2.0 (WitnessLint 2.3 rejects the mixed
-# versions).
+# versions). The bundled version of Goblint writes both entries in one format (REGISTRY).
 GOBLINT = FIXTURES / "goblint"
 GHOST = (GOBLINT / "18_read_write_lock.ghost.yml").read_text()
 
@@ -224,11 +226,11 @@ def test_a_valid_memsafety_witness_names_the_sub_property_of_the_false():
 
 
 def test_gemcutter_s_valid_memsafety_violation_witness_passes():
-    """ULTIMATE GemCutter 24060016's violation witness on
-    pthread-array-bounds/stack-name-copy (false(valid-deref), goblint,
-    14 November 2026), which names all three formulas of valid-memsafety.
-    WitnessLint 2.4 accepts it (exit code 0), and the pre-run confirmed 22 of
-    GemCutter's 26 valid-memsafety false answers."""
+    """The violation witness of ULTIMATE GemCutter (10.5281/zenodo.24060016)
+    on pthread-array-bounds/stack-name-copy (false(valid-deref), 14 November
+    2026) names all three formulas of valid-memsafety. WitnessLint 2.4 accepts
+    it, and the SV-COMP 2027 pre-run confirmed 22 of GemCutter's 26
+    valid-memsafety false answers."""
     text = (FIXTURES / "ugemcutter" / "stack-name-copy.valid-memsafety.yml").read_text()
 
     assert witnesses.passes(text, "valid-memsafety", "false", "valid-deref")
@@ -698,7 +700,7 @@ def test_only_a_witness_that_passes_is_returned_and_delivered(
 
 
 def test_deagle_s_shipped_smoke_test_witness_counts_for_no_verdict_deagle_delivers():
-    """Deagle 24278298 ships the witness.yml of its smoke test (witnesses/deagle/smoketest-24278298.yml,
+    """Deagle's archive 10.5281/zenodo.24278298 holds the witness.yml of its smoke test (smoketest-24278298.yml,
     an empty invariant_set of format 2.2 for unreach-call). Only what a run writes into the overlay of
     Deagle's directory is collected (test_execution), and the wrapper deletes the file before each run
     of deagle_exe. Should the file still be offered, it counts for no false, and the one verdict it

@@ -252,7 +252,7 @@ def test_the_checker_lock_names_witnesslint_2_4():
 def test_a_copy_is_linted_under_the_delivered_name_and_the_original_is_kept(tmp_path, fake_linter):
     """WitnessLint refuses a file whose name does not end in .yml: lint_delivered
     lints a copy named witness.yml, with the task's path replaced, and leaves
-    the component's file and no copy behind (036ec13 linted "<file>.as-delivered")."""
+    the component's file and no copy behind."""
     source = tmp_path / "out" / "witness.yml.component"
     source.parent.mkdir()
     source.write_text("# /abs/task.c\n- entry_type: violation_sequence\n")

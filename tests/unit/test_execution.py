@@ -386,7 +386,7 @@ def test_container_dir_modes():
 
 def test_container_dir_modes_make_the_directories_of_the_input_files_readable():
     # In the competition, the run's directory is /home/cwd: the task and the
-    # property file are under the hidden /home (the pre-run of 26 Oct 2026).
+    # property file are under the hidden /home.
     modes = execution.container_dir_modes(
         "/home/cwd/bin/c/tools/x", ["/tmp/w"],
         ["/home/cwd/sv-benchmarks/c/pthread/t.i", "/home/cwd/sv-benchmarks/c/properties/p.prp"])
@@ -542,10 +542,10 @@ def test_the_witness_written_in_the_component_directory_is_delivered_and_a_stale
 @pytest.mark.parametrize("writes", [False, True])
 def test_a_shipped_witness_of_the_witness_s_own_name_counts_only_when_the_run_writes_it_again(
         tmp_path, run_dir, capsys, writes):
-    # Deagle 24278298 ships the witness.yml of its smoke test in its directory, the name its wrapper
-    # writes; the wrapper deletes witness.yml before each run of deagle_exe. A run that deletes it
-    # and writes none delivers no witness (the deletion is a whiteout in the overlay, not a file);
-    # a run that writes it again delivers the new one. The shipped file is untouched either way.
+    # Deagle's archive 10.5281/zenodo.24278298 holds the witness.yml of its smoke test in Deagle's directory,
+    # under the name that its wrapper writes; the wrapper deletes witness.yml before each run of deagle_exe.
+    # A run that deletes it and writes none delivers no witness (the deletion is a whiteout in the overlay,
+    # not a file); a run that writes it again delivers the new one. The shipped file is untouched either way.
     fresh = f'cp {shlex.quote(str(PASSING_WITNESS))} witness.yml\n' if writes else ""
     body = f'cd "$(dirname "$0")"\nrm -f witness.yml\n{fresh}echo "STUB-STATUS: false"\n'
     run = stub_run(tmp_path, data_race_conf(one_after_another("Stub A")), Stub_A=body)
@@ -562,10 +562,8 @@ def test_a_shipped_witness_of_the_witness_s_own_name_counts_only_when_the_run_wr
 
 
 def test_a_component_reads_a_task_and_a_property_file_in_a_hidden_directory(tmp_path, run_dir, capsys):
-    # The pre-run of SV-COMP 2027 ran every task from /home/cwd/sv-benchmarks,
-    # which a component's container hid: every component failed to read its
-    # input and CoOpeRace answered unknown for all 3,345 tasks. /tmp is
-    # hidden in a component's container as /home is.
+    # In the competition, a task is under /home, which a component's container
+    # hides. /tmp is hidden there in the same way, and the test can write to it.
     hidden = Path(tempfile.mkdtemp(prefix="cooperace-hidden-", dir="/tmp"))
     try:
         (hidden / "tasks").mkdir()

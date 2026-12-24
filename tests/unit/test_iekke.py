@@ -9,8 +9,8 @@ ComponentSpec.budget_variable), the status that BenchExec's iekke module
 gives its real output and which of those CoOpeRace accepts, and which of its
 witness files count.
 
-tests/unit/iekke-output holds (as .out files) the output of iekke 24279954 run
-by CoOpeRace (600 s of CPU time and 90% of the run's memory for iekke, in the
+tests/unit/iekke-output holds (as .out files) the output of iekke 2.0 run by
+CoOpeRace (600 s of CPU time and 90% of the run's memory for iekke, in the
 competition image user:2027, 3 GB, 1 core), and tests/unit/witnesses/iekke the
 witness.yml each of those runs wrote, unchanged. Each file is named
 <task>.<property>.<verdict>. No component is run here: the version that the
@@ -89,8 +89,8 @@ def test_only_iekke_reads_a_time_budget():
 
 def test_iekke_s_options_and_lock_line_are_those_of_version_2_0_of_its_fm_tools_entry():
     """iekke.yml of fm-tools main 05bf3109 (18 November 2026): version 2.0,
-    10.5281/zenodo.24279954, no options; its pre-run of 17 November covers the
-    task set, so tools-unlisted.txt has no exception for it."""
+    10.5281/zenodo.24279954, no options. The entry lists this archive, so
+    tools-unlisted.txt has no exception for it."""
     versions = read_component_versions(str(ROOT / OPTIONS_FILE))
     archive, pool = download_tools_lock(ROOT)
 

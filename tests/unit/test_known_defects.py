@@ -2,9 +2,10 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Tests for former defects of CoOpeRace, each stating the behaviour the fixed
-code has: a percentage limit without a cgroup limit, and a component run that
-raises (components.ComponentRunner.run_step, which runs one component)."""
+"""What CoOpeRace does when something is missing or fails: a memory limit in
+percent without a cgroup limit to take it of (components.announce_limits), and
+a component run that raises (components.ComponentRunner.run_step, which runs
+one component)."""
 import pytest
 
 from src.cooperace import components
@@ -14,8 +15,8 @@ from src.cooperace.strategy import NO_OUTCOME, StopSignal
 
 def test_a_percentage_limit_without_a_cgroup_limit_says_that_no_limit_applies(
         monkeypatch, capsys):
-    """Expected: announce_limits prints a line starting with "Memory limit
-    of Goblint: none" naming the percentage, and returns no limit."""
+    """announce_limits prints a line that begins with "Memory limit of
+    Goblint: none" and names the percentage, and returns no limit."""
     monkeypatch.setattr(components, "run_memory_limit", lambda: None)
 
     assert components.announce_limits(Step("Goblint", "all", memory_limit="70%")) == (None, None)

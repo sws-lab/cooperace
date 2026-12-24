@@ -269,8 +269,7 @@ def test_an_exception_while_the_strategy_runs_stops_the_components_and_propagate
     cannot be delivered: execute stops every component, removes the work
     directory and propagates the exception, so that the command line ends
     without a verdict line, which BenchExec reads as ERROR (no result).
-    docs/running.md, "Known limits", states it for a failed delivery, a work
-    directory that cannot be made and a failed container check."""
+    docs/running.md, "The exit status", states it."""
     run, _ = stubbed_run(make_runner, tmp_path, "sequential",
                          Stub_A='echo "STUB-STATUS: true"\n')
 

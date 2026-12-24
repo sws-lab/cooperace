@@ -4,9 +4,9 @@
 
 """tests/integration/run.py: which BenchExec and which options the runs of a
 component alone use, which witness files a `false` of CoOpeRace may deliver
-(check 6), which witness file is collected, and what check 9 reads from
-CoOpeRace's output.  subprocess.run is replaced by a stub, so no BenchExec is
-started."""
+(check 6), which witness file is collected, what checks 7 to 9 read from
+CoOpeRace's output, and how the benchexec calls of a stage share the cores.
+subprocess.run is replaced by a stub, so no BenchExec is started."""
 import importlib.util
 import json
 import os
@@ -232,8 +232,7 @@ def block(name, status, result=None):
 
 
 def test_check_9_accepts_a_higher_bracket_overriding_a_lower_false():
-    # The case the earlier check 9 reported: Goblint's true decides above
-    # sv-sanitizers' false, which ran beside it.
+    # Goblint's true decides above the false of sv-sanitizers, which ran beside it.
     config = {"properties": {"no-data-race": {
         "phases": [["sv-sanitizers", "Goblint"]], "answers": [["Goblint:true"], ["sv-sanitizers:false"]],
         "witnesses": ["sv-sanitizers"]}}}
@@ -474,7 +473,7 @@ def test_check_8_reports_phase_1_ending_early_or_answering():
         "the verdict is not from a component of phase 2 only (answered by sv-sanitizers)"]
 
 
-# As svcomp27's no-data-race: Goblint runs on into phase 2, Dartagnan starts in phase 3.
+# Goblint runs on into phase 2, Dartagnan starts in phase 3.
 THREE_PHASES = {"properties": {"no-data-race": {
     "phases": [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 40}, ["Goblint"], ["Dartagnan"]],
     "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30},
@@ -497,7 +496,7 @@ def test_check_8_takes_the_hand_over_to_the_last_phase_of_three():
                                                "Goblint, in phases 1 to 2 only, ended with true"]
 
 
-# As svcomp27's valid-memsafety with its veto window: Deagle starts in phase 2 beside GemCutter and runs on
+# As bracket.json's valid-memsafety with its veto window: Deagle starts in phase 2 beside GemCutter and runs on
 VETO = {"properties": {"valid-memsafety": {
     "phases": [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
                {"tools": ["Deagle", "ULTIMATE GemCutter"], "wallTimeLimit": 150}, ["Deagle"]],

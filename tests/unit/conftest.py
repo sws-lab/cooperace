@@ -8,8 +8,8 @@ from its own location, so the tests can be run from any directory.
 
 A test that runs a component, as CoOpeRace does, in BenchExec's container
 takes the fixture `container`, which skips it where that container cannot be
-made: outside runexec and benchexec on Ubuntu 24.04, and on macOS. To run
-every test, run pytest under runexec from the checkout:
+made: outside runexec and benchexec on Ubuntu 24.04 and later, and on macOS. To
+run every test, run pytest under runexec from the checkout:
 
     runexec --read-only-dir / --overlay-dir . --output /tmp/unit-tests.log -- python3 -m pytest tests/unit
 

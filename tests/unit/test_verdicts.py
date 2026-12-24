@@ -6,11 +6,11 @@
 component: the meet per bracket and the ranking of brackets, the witness
 supplier, the sub-property, and Schedule on a simulated clock.
 
-The oracle test checks the criterion of conf/README.md, "When a tool is
-stopped", on random strategies and answers: the Result of a Schedule, which
+The oracle test checks the criterion of conf/bracket-mode.md, "When a component
+is stopped", on random strategies and answers: the Result of a Schedule, which
 stops components early, equals what `reference` computes from the answers of
-every component run to its end. `reference` is written from the README's
-rules on its own and shares no code with verdicts.py."""
+every component run to its end. `reference` is written from the rules in that
+document on its own and shares no code with verdicts.py."""
 import math
 import random
 from typing import NamedTuple
@@ -303,7 +303,7 @@ def test_a_tool_not_needed_when_its_phase_comes_is_skipped():
 def reference(strategy, property_name, answers):
     """What CoOpeRace prints when every component has run to its end with
     `answers` (component to Answer, None for no verdict), by the rules of
-    conf/README.md: (verdict, the component whose witness is delivered or
+    conf/bracket-mode.md: (verdict, the component whose witness is delivered or
     None, the sub-property of a false). The verdict is "true", "false",
     "unknown" or "contradiction"."""
     entries = {(entry.tool, entry.verdict): index

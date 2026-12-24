@@ -413,12 +413,11 @@ def test_random_scenarios_deliver_the_chronologically_first_accepted_verdict_wit
                     tmp_path, monkeypatch, capsys)
 
 
-# The default conf, which was submitted
+# The default conf
 CONF = json.loads((ROOT / "conf" / "svcomp27.json").read_text())
 # Its wall-time limits scaled to the scenarios' delays (0.04 s to 0.96 s): the 37 s phases of the 15 s caps become
 # 0.12 s, so that their components sometimes end within them, and the long phases (450 s and more) 1.4 s and more,
-# which no delay reaches. (At 0.001, 37 s became 0.037 s, below every delay: every 15 s component was cut, only the
-# long phases could decide, and in confs with two of them a seed could give no definite verdict in all 25 scenarios.)
+# which no delay reaches. At a third of this scale, the wall-time limit would cut every component with a 15 s cap.
 CONF_WALL_SCALE = 0.0032
 
 

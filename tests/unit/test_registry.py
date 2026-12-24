@@ -106,8 +106,7 @@ def test_every_exception_of_tools_unlisted_names_a_component_of_a_lock_file_with
 
 def test_deagle_s_witness_file_is_the_one_its_wrapper_writes():
     """The wrapper of the installed Deagle names the file of every --yaml-witness
-    it passes deagle_exe; CoOpeRace takes Deagle's witness from exactly these.
-    Deagle 4.1.0 (23488039) wrote error-witness.yml, 4.2.0 (24150501, 24278298, 24328339, 24356707) witness.yml."""
+    it passes deagle_exe; CoOpeRace takes Deagle's witness from exactly these."""
     wrapper = ROOT / "tools" / REGISTRY["Deagle"].directory / "deagle"
     if not wrapper.is_file():
         pytest.skip("Deagle is not installed under tools/")

@@ -8,8 +8,8 @@ Outcome: which components start and stop, what the run prints, and which
 witness it delivers. A component here is stopped as a real one is, through
 the ComponentGroup that run_strategy runs it in.
 
-The randomized test at the end checks the criterion of conf/README.md,
-"When a tool is stopped", through the threads: on random strategies and
+The randomized test at the end checks the criterion of conf/bracket-mode.md,
+"When a component is stopped", through the threads: on random strategies and
 answers, the result equals what test_verdicts.reference computes from the
 answers of every component run to its end."""
 import dataclasses
@@ -118,7 +118,7 @@ DATA_RACE = {"phases": [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit":
              "witnesses": ["sv-sanitizers", "Dartagnan"]}
 
 
-# --- the examples of strategy-format item 2 -----------------------------------
+# --- the rules of the bracket mode --------------------------------------------
 
 def test_a_witnessed_false_ends_the_run_when_goblint_ends_and_dartagnan_never_starts(capsys):
     started = time.monotonic()

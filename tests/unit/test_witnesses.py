@@ -89,8 +89,7 @@ def test_the_default_witness_spec_and_the_components_with_their_own():
 
 
 def test_a_component_that_writes_no_counting_witness_has_no_witness_file(tmp_path):
-    """A WitnessSpec that names no file (as iekke's did for archives that
-    wrote only error-witness.graphml): no file of its run is collected or
+    """A WitnessSpec that names no file: no file of its run is collected or
     taken."""
     write(tmp_path / "error-witness.graphml")
     write(tmp_path / "witness.yml")

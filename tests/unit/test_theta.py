@@ -9,12 +9,12 @@ theta module gives its real output and which of those CoOpeRace accepts, and
 which of its witness files count.
 
 tests/unit/theta-output holds (as .out files) the output of Theta 8.10.1
-(24128717), run alone with BenchExec's theta module in the competition image
-user:2027 at the pre-run's limits (3 GB, 1 core), from the line after
-BenchExec's header. tests/unit/witnesses/theta holds the witness.yml each of
-those runs wrote, unchanged. Each file is named <task>.<property>.<verdict>.
-No component is run here: the version that the theta module's cmdline asks the
-tool for is set on the tool-info object."""
+(10.5281/zenodo.24128717), run alone with BenchExec's theta module in the
+competition image user:2027 at the pre-run's limits (3 GB, 1 core), from the
+line after BenchExec's header. tests/unit/witnesses/theta holds the
+witness.yml each of those runs wrote, unchanged. Each file is named
+<task>.<property>.<verdict>. No component is run here: the version that the
+theta module's cmdline asks the tool for is set on the tool-info object."""
 import subprocess
 from pathlib import Path
 
@@ -41,7 +41,7 @@ THETA_OPTIONS = ("--svcomp", "--portfolio", "STABLE", "--loglevel", "RESULT")
 
 def theta_tool():
     """The tool-info object of Theta, with the version that theta-start.sh
-    --version prints for 24128717, so that its cmdline runs nothing."""
+    --version prints in that archive, so that its cmdline runs nothing."""
     tool = REGISTRY["Theta"].tool()
     tool.version = lambda executable: "8.10.1"
     return tool

@@ -3,11 +3,10 @@
 # SPDX-License-Identifier: MIT
 
 """How CoOpeRace starts Dartagnan and reads its result
-(src/cooperace/toolinfo/dartagnan.py): as BenchExec e7b7d4a4 does, which ran
-Dartagnan 10.5281/zenodo.24134559 in the SV-COMP 2027 pre-run, except that
-a plain "false" is "ERROR". The outputs are the closing lines of Dartagnan
-svcomp27 (10.5281/zenodo.23897433, Dat3M 05d5bdf; 23263361, 6b3b464, prints
-the same) on sv-benchmarks tasks."""
+(src/cooperace/toolinfo/dartagnan.py): as BenchExec at commit e7b7d4a4 does,
+which ran Dartagnan in the SV-COMP 2027 pre-run, except that a plain "false"
+is "ERROR". The outputs are the closing lines that Dartagnan svcomp27
+(10.5281/zenodo.23897433) prints on tasks of sv-benchmarks."""
 import subprocess
 
 import pytest
@@ -74,9 +73,9 @@ def test_dartagnan_s_tool_info_module_is_cooperace_s_copy():
 
 @pytest.mark.parametrize("data_model", ["ILP32", "LP64"])
 def test_dartagnan_is_given_the_data_model_of_the_task(tmp_path, make_runner, data_model):
-    """Dartagnan 24134559 compiles with -m32 for --data-model=ILP32 and with
-    -m64 for LP64, which is also what it does without the option; BenchExec
-    e7b7d4a4 passes the task's data model so, after the input file."""
+    """Dartagnan compiles with -m32 for --data-model=ILP32 and with -m64 for
+    LP64, which is also what it does without the option. The option comes after
+    the input file, as BenchExec at commit e7b7d4a4 passes it."""
     executable = tmp_path / "dartagnan" / "Dartagnan-SVCOMP.sh"
     executable.parent.mkdir()
     executable.write_text("#!/bin/sh\nexit 0\n")
