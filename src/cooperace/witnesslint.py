@@ -2,35 +2,34 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""WitnessLint as the gate of a witness, run the way SV-COMP runs it.
+"""WitnessLint as the check of a component's witness ("witnessLint" in the
+conf), run the way SV-COMP runs it.
 
 The competition lints every witness of a verdict whose validation counts
-before any validator: bench-defs' witnesslint-validate-violation-witnesses-v2.xml
-and witnesslint-validate-correctness-witnesses-v2.xml run witnesslinter.py
-with --expectViolationWitness or --expectCorrectnessWitness, --ignoreSelfLoops,
---expectedWitnessVersion 2, --witness <file> and the task's program file, and
-competition-scripts' prepare_tables/export_adjusted_csvs.py turns a correct
-verdict whose linter status is "ERROR (invalid witness syntax)", "ERROR
-(witness does not exist)", "ERROR (unexpected witness type)" or "ERROR
-(unexpected witness version)" into an error of the verifier (0 points).
-BenchExec's tool-info module benchexec.tools.witnesslint gives the status;
-lint uses its determine_result on the linter's output, so that the statuses
-are the competition's.
+before any validator reads it, and a correct verdict whose witness the linter
+refuses becomes an error of the verifier (0 points). OPTIONS and
+INVALID_STATUSES are those of the competition: bench-defs'
+witnesslint-validate-violation-witnesses-v2.xml and
+witnesslint-validate-correctness-witnesses-v2.xml hold the options of
+witnesslinter.py, and competition-scripts' prepare_tables/export_adjusted_csvs.py
+the statuses with which it refuses a witness. BenchExec's tool-info module
+benchexec.tools.witnesslint gives the status here as there.
 
 lint runs the linter of LINTER_DIR (tools/witnesslint, the archive that
-download-tools.py installs from tools-checkers.txt) in a Python process of its own,
-one at a time with the other checks of witnesses.py, its address space
-limited to lint_memory_bytes, its CPU time and wall time to lint_seconds (at
-most LINT_SECONDS, and no more than the run's CPU-time budget has left). It
-returns VALID for "done", INVALID for one of INVALID_STATUSES, and FAILED for
-anything else: a linter that cannot start, raises, runs out of time or
-memory, or ends in a way the module does not map to one of those (a technical
-failure, which the caller answers with witnesses.file_passes instead, so that
-a broken linter cannot turn every verdict into unknown).
+download-tools.py installs from tools-checkers.txt) in a Python process of
+its own, one at a time with the other checks of witnesses.py, its address
+space limited to lint_memory_bytes, its CPU time and wall time to
+lint_seconds (at most LINT_SECONDS, and no more than the run's CPU-time budget
+has left). It returns VALID for "done", INVALID for one of INVALID_STATUSES,
+and FAILED for anything else: a linter that cannot start, raises, runs out of
+time or memory, or ends in a way the module does not map to one of those. For
+such a technical failure the caller asks witnesses.file_passes instead, so
+that a broken linter cannot turn every verdict into unknown.
 
 self_test lints the two witnesses of tests/witnesslint (one valid, one
 invalid), within the run's CPU-time budget like any lint, and says whether
-the linter gives VALID and INVALID for them."""
+the linter gives VALID and INVALID for them. `python3 -m
+src.cooperace.witnesslint` runs the self-test alone."""
 from __future__ import annotations
 
 import os
@@ -51,14 +50,14 @@ from .witnesses import _APART_LOCK, CHECK_MARGIN_SECONDS, DELIVERED_NAME, run_cp
 # The directory of the installed linter, which holds witnesslinter.py.
 LINTER_DIR = os.path.join(TOOL_DIR, "tools", "witnesslint")
 
-# The options of the competition's benchmark definitions (bench-defs 96985ac,
+# The options of the competition's benchmark definitions (bench-defs'
 # witnesslint-validate-*-witnesses-v2.xml), by the verdict of the witness.
 OPTIONS = {"true": ("--expectCorrectnessWitness", "--ignoreSelfLoops", "--expectedWitnessVersion", "2"),
            "false": ("--expectViolationWitness", "--ignoreSelfLoops", "--expectedWitnessVersion", "2")}
 
-# The statuses of benchexec.tools.witnesslint that the competition counts as
-# a witness that does not count (PossibleWitnessLintStatus of
-# competition-scripts' export_adjusted_csvs.py).
+# The statuses of benchexec.tools.witnesslint with which a witness does not
+# count in the competition (PossibleWitnessLintStatus of competition-scripts'
+# export_adjusted_csvs.py).
 INVALID_STATUSES = ("ERROR (invalid witness syntax)", "ERROR (witness does not exist)",
                     "ERROR (unexpected witness type)", "ERROR (unexpected witness version)")
 DONE = "done"
@@ -68,9 +67,8 @@ INVALID = "invalid"
 FAILED = "failed"
 
 # Seconds of CPU time and of wall time a lint may take at most. The
-# competition gives the linter 90 s (violation) and 5 min (correctness);
-# in the competition image on one core the components' witnesses take about
-# a second.
+# competition gives the linter 90 s (violation) and 5 min (correctness); a
+# witness of the components takes less than a second.
 LINT_SECONDS = 30.0
 
 # The address space in bytes a lint may take at most, and the share of the

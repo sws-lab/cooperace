@@ -41,21 +41,24 @@ from .processes import PRINT_LOCK, ComponentGroup, run_cpu_seconds
 from .verdicts import CONTRADICTION, FALSE, RUNNING, TRUE, UNKNOWN, Actions, Answer, Schedule, Verdicts
 from .witnesses import needs_witness, subproperty_of
 
-# What a StepRunner's run_step and run_strategy return: the verdict ("true",
-# "false" or "unknown" from run_step; run_strategy also returns
-# verdicts.CONTRADICTION), the name of the component that gave it, as its
-# tool-info module names it (None for "unknown"), that component's witness
-# files from this run (at most one: the file that counts for the verdict, by
-# WitnessLint where the strategy has "witnessLint" and the witness table
-# requires a witness, else by witnesses.passing_witness), and the result that execute returns for it, which the
-# command line prints after "CoOpeRace verdict: " (for run_step the
-# StepRunner's to choose: components.reported_result, for example
-# "false(valid-deref)"; for a contradiction "ERROR (contradiction: ...)").
-# Only in the first-verdict mode (config.Step.first_verdict) does run_step
-# fill the last two: `measured`, the fields "cputime=... walltime=...
-# memory=... terminationreason=..." of the component's run as its block
-# prints them, and `witness_passes`, whether a witness file it wrote counts,
-# as for `witness_files` (None: it wrote none). Elsewhere both are None.
+# What a StepRunner's run_step and run_strategy return:
+# - verdict: "true", "false" or "unknown", and from run_strategy also
+#   verdicts.CONTRADICTION;
+# - component: the name of the component that gave the verdict, as its
+#   tool-info module names it, or None if there is no such component;
+# - witness_files: a list with the witness file that this component wrote in
+#   this run, if one counts for the verdict (by WitnessLint where the strategy
+#   has "witnessLint" and the witness table requires a witness, else by
+#   witnesses.passing_witness), so with at most one;
+# - result: what execute returns, and the command line prints after
+#   "CoOpeRace verdict: ". It is the StepRunner's to choose
+#   (components.reported_result, for example "false(valid-deref)"); for a
+#   contradiction it is "ERROR (contradiction: ...)".
+# Only in the first-verdict mode (config.Step.first_verdict), else None:
+# - measured: the fields "cputime=... walltime=... memory=...
+#   terminationreason=..." of the component's run, as its block prints them;
+# - witness_passes: whether a witness file that the component wrote counts, as
+#   for witness_files (None: it wrote none).
 Outcome = namedtuple("Outcome", "verdict component witness_files result measured witness_passes",
                      defaults=(None, None))
 NO_OUTCOME = Outcome("unknown", None, [], "unknown")
@@ -175,10 +178,8 @@ def run_strategy(root: Strategy, group: ComponentGroup, runner: StepRunner) -> O
 
     Prints, besides the blocks the runner prints, one line "CoOpeRace answer:
     ..." for each Outcome with a verdict (describe_answer), one line when a
-    phase's wall-time limit stops components, and before returning one line
-    for each recorded answer that a higher bracket overrides, and the line
-    that says why the result is unknown when the verdict needs a witness that
-    no component wrote.
+    phase's wall-time limit or the run's CPU-time budget stops components, and
+    before returning the lines of outcome_of.
 
     Returns, for a verdicts.Result of TRUE or FALSE, the Outcome of the
     Result's component, with its witness files only if the Result delivers
@@ -223,9 +224,9 @@ def run_strategy(root: Strategy, group: ComponentGroup, runner: StepRunner) -> O
             try:
                 thread.start()
             except RuntimeError as error:
-                #"can't start new thread": the machine is out of tasks (a program that sv-sanitizers
-                #runs can create threads until the limit). The component ends without a verdict,
-                #rather than CoOpeRace ending without a verdict line.
+                # "can't start new thread": the machine is out of tasks (a program that sv-sanitizers
+                # runs can create threads until the limit). The component ends without a verdict,
+                # rather than CoOpeRace ending without a verdict line.
                 say(f"CoOpeRace: cannot start {tool} ({error}): it gives no verdict")
                 events.put((tool, NO_OUTCOME, None))
                 continue
@@ -382,7 +383,7 @@ def execute(root: Strategy, runner: StepRunner, group: ComponentGroup | None = N
             signal.signal(signum, signal.SIG_IGN)
 
     def raiseStopSignal(signum, frame):
-        #A second signal must not interrupt the stopping of the components
+        # A second signal must not interrupt the stopping of the components
         ignoreStopSignals()
         raise StopSignal(signum)
 
@@ -396,7 +397,7 @@ def execute(root: Strategy, runner: StepRunner, group: ComponentGroup | None = N
     runner.prepare()
     try:
         outcome = run_strategy(root, group, runner)
-        #Only the witness of the component whose verdict is returned
+        # Only the witness of the component whose verdict is returned
         runner.deliver(outcome.witness_files)
     except StopSignal as stop:
         stopped_by = stop.signum

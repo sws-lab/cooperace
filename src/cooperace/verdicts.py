@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 
 """The verdict state of one run of a config.Strategy, and the rules that say
-which components run, without any I/O (conf/README.md describes the rules).
+which components run, without any I/O. conf/bracket-mode.md describes these
+rules, and conf/README.md those of the first-verdict mode.
 
 Verdicts holds the components' answers and computes from them the deciding
 bracket and its verdict (decision), whose witness is delivered (supplier),
@@ -53,11 +54,11 @@ def other(verdict: str) -> str:
 
 
 class Answer(NamedTuple):
-    """The verdict of a component that ended by itself: `verdict` is TRUE or
-    FALSE, `subproperty` the sub-property a false names (witnesses.subproperty_of
-    of its result, such as "valid-deref"; None for a true and for a false
+    """The verdict of a component that has ended: `verdict` is TRUE or FALSE,
+    `subproperty` the sub-property a false names (witnesses.subproperty_of of
+    its result, such as "valid-deref"; None for a true and for a false
     without one), and `witness` whether the component wrote a witness that
-    witnesses.passing_witness accepts for that verdict and sub-property."""
+    counts for that verdict and sub-property (strategy.Outcome)."""
 
     verdict: str
     subproperty: str | None = None
@@ -108,11 +109,11 @@ class Verdicts:
         self.strategy = strategy
         self.property_name = property_name
         self.answers: dict[str, Answer] = {}
-        #In the first-verdict mode, the component whose answer was recorded first
+        # In the first-verdict mode, the component whose answer was recorded first
         self.first: str | None = None
-        #The components that the run's CPU-time budget stopped before they ended (Schedule.exhaust)
+        # The components that the run's CPU-time budget stopped before they ended (Schedule.exhaust)
         self.cut: set[str] = set()
-        #(bracket index, verdict) of each Entry, by component
+        # (bracket index, verdict) of each Entry, by component
         self.entries = {tool: {(index, entry.verdict) for index, bracket in enumerate(strategy.answers)
                                for entry in bracket if entry.tool == tool}
                         for tool in strategy.tools}
@@ -377,9 +378,10 @@ class Schedule:
         return self._settle(now, [], [])
 
     def ended(self, tool: str, answer: Answer | None, now: float) -> Actions:
-        """Records that the running component `tool` ended by itself at the
-        time `now`, with the Answer `answer`, or None if it gave no verdict.
-        A component that is not RUNNING, one that was stopped, is ignored."""
+        """Records that the running component `tool` ended, by itself or by a
+        limit of its own, at the time `now`, with the Answer `answer`, or None
+        if it gave no verdict. A component that is not RUNNING, one that was
+        stopped, is ignored."""
         if self.states.get(tool) != RUNNING:
             return Actions()
         self.states[tool] = ENDED

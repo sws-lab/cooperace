@@ -2,44 +2,44 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The components CoOpeRace runs (REGISTRY) and how one is run: its command
-line, working directory and environment from its BenchExec tool-info module
-(ComponentRunner.command), its limits, its status and verdict, its witness
-files, and the block of protocol lines it prints (print_component_run).
-ComponentRunner is the strategy.StepRunner the strategy runs steps with; it
-runs each component under BenchExec's RunExecutor (execution.py). With
-execution.py, witnesslint.py and the tool-info modules of toolinfo/, the only
-modules of the package that import BenchExec.
+"""The components that CoOpeRace can run (REGISTRY), and ComponentRunner, the
+strategy.StepRunner that runs one of them for a step of a strategy: it makes
+the component's command with its BenchExec tool-info module, runs it with
+execution.py, reads its verdict with the same module, picks the witness file
+that counts for the verdict, and prints what happened.
 
-The standard output is read by programs, so its lines are a protocol: for
-each component run, "---<name> logs---", its output, "---end of <name>
-logs---", "Tool name: <name> Status: <status> Exit code: <code>", unless CoOpeRace
-stopped it "Tool name: <name> Result: <verdict>", and for a component that
-started "Tool name: <name> Measured: ..."; "Memory limit of <name>: ..." and
-"CPU-time limit of <name>: ..." before a component with a limit starts, and
-"Task limit of <name>: ..." before every component starts.
-strategy.run_strategy adds a line "CoOpeRace answer: ..." for each verdict
-and lines "CoOpeRace: ..." about wall-time limits, overridden answers and a
-missing witness, strategy.execute "CoOpeRace result from: <name>" and
-"CoOpeRace stopped by signal <n>", cli "CoOpeRace verdict: <result>", where
-<result> is "unknown", reported_result of the status of the component the
-verdict is taken from, or "ERROR (contradiction: ...)".
-A component that cannot be run or crashes is reported in its block and is a
-step without a verdict (run_step). A component that is not installed, or
-whose installed version is not the one whose options tools-options.json
-holds, is found out before any component starts
-(ComponentRunner.installation_problems), and cli ends CoOpeRace for it with
-an error on stderr and no verdict line.
+What a component is run with comes from two places. REGISTRY holds what is
+CoOpeRace's own (ComponentSpec). tools-options.json in TOOL_DIR holds what
+comes from the component's fm-tools entry: the DOI of its archive and its
+options (ComponentVersion). scripts/download-tools.py writes that file when it
+installs the components of tools.txt and tools-pool.txt, so CoOpeRace does not
+read fm-tools while it runs.
 
-What a component is run with comes from two places. REGISTRY, here, holds
-what is CoOpeRace's own: the component's name in the conf, its tool-info
-module, its fm-tools name (its directory under tools/), its WitnessSpec and
-its task limit.
-tools-options.json in TOOL_DIR holds what comes from the component's fm-tools
-entry: the DOI it is installed from and the `benchexec_toolinfo_options` of
-that version, which scripts/download-tools.py writes when it installs the
-components of tools.txt and tools-pool.txt (read_component_versions). The
-options are read from that file, never from fm-tools while CoOpeRace runs."""
+A component that is not installed, or not in the version that
+tools-options.json records, is reported before any component starts
+(ComponentRunner.installation_problems), and CoOpeRace ends without a verdict
+line. A component that cannot be run or crashes is a step without a verdict
+(ComponentRunner.run_step), and the run goes on.
+
+Programs read the standard output (tests/integration/run.py and
+scripts/component-smoke.py), so the lines printed for a component are a
+protocol. In their order:
+
+    Memory limit of <component>: ...       if the conf sets one
+    CPU-time limit of <component>: ...     if the conf sets one
+    Time budget of <component>: ...        if the component reads one
+    Task limit of <component>: ...
+    ---<name> logs---
+    (the output of the component)
+    ---end of <name> logs---
+    Tool name: <name> Status: <status> Exit code: <code>
+    Tool name: <name> Result: <verdict>    unless CoOpeRace stopped it
+    Tool name: <name> Measured: ...        if it was started
+
+<component> is the component's name in the conf, <name> the one that its
+tool-info module gives, which can differ in case (SV-sanitizers, ikos-conc).
+Lines that begin with "CoOpeRace" say what CoOpeRace itself does and decides.
+"""
 from __future__ import annotations
 
 import importlib
@@ -79,75 +79,71 @@ class WitnessSpec:
     for a component that writes no witness that can count, or None for
     every file there whose name contains "witness" and ends in yml
     (witness_files_under). ComponentRunner.run_component takes, of those the
-    component wrote during the run, the one that witnesses.passing_witness
-    accepts for its verdict, and witness_files_to_file_root delivers it as
-    witness.yml. A component that writes a new witness file needs only a new
-    WitnessSpec in its registry entry. GraphML files are not named: no GraphML
-    witness counts (witnesses.py)."""
+    component wrote during the run, the one that counts for its verdict, and
+    witness_files_to_file_root delivers it as witness.yml. A component that
+    writes a new witness file needs only a new WitnessSpec in its registry
+    entry. GraphML files are not named: no GraphML witness counts
+    (witnesses.py)."""
 
     directory: str
     options: tuple[str, ...] = ()
     files: tuple[str, ...] | None = None
 
 
-#For a component without a WitnessSpec of its own: the name pattern, under its own directory
+# For a component without a WitnessSpec of its own: the name pattern, under its own directory
 DEFAULT_WITNESS = WitnessSpec("component")
 
-#Ultimate.py --witness-dir, into which it writes witness.yml (and witness.graphml, never delivered)
+# Ultimate.py writes witness.yml (and witness.graphml, which is never delivered) into --witness-dir
 _ULTIMATE_WITNESS = WitnessSpec("run", ("--witness-dir", "{dir}"), ("witness.yml",))
 
 
 # The task limit of a component (ComponentSpec.task_limit): the most tasks,
 # processes and threads together, that its run may have at once, the pids.max
-# of its cgroup. Measured at 1 and 2 cores (pids.peak of each component's
-# cgroup): GemCutter at most 48 tasks, Dartagnan 12, Deagle 8, Goblint 7,
-# IKOS-ConC 5; a JVM's own threads grow with the cores it sees, to a few
-# hundred on a large machine. sv-sanitizers, SAF and iekke run the task's
-# program, whose threads count as their tasks (PROGRAM_TASK_LIMIT): some
-# programs create threads without bound (pthread-lp64-twins/sssc12-2-lp64
-# reached 13,540 tasks in one run of sv-sanitizers), pthread-lit/sssc12
-# reached 402, and goblint-regression/28-race_reach_84, which creates 30,000
-# short-lived threads, 165. The limits of the components that run at the same
-# time add up to at most 4096 tasks in every phase of every conf in conf/ (a
-# test checks it), so that within a run limited to 5000 tasks (README.md,
-# "Running CoOpeRace by hand") CoOpeRace itself keeps 900 even when every
-# component reaches its limit.
+# of its cgroup. TASK_LIMIT is far above what the components need themselves:
+# ULTIMATE GemCutter needs the most, 48 tasks at one or two cores, but a JVM
+# starts more threads the more cores it sees, up to a few hundred on a large
+# machine. PROGRAM_TASK_LIMIT is for the components that run the task's program
+# (sv-sanitizers, SAF and iekke), because the threads of the program count as
+# their tasks: pthread-lit/sssc12 needs 402, and
+# pthread-lp64-twins/sssc12-2-lp64, which creates threads without bound, reached
+# 13,540. A test checks that the limits in each phase of conf/svcomp27.json add up
+# to at most 4096 tasks, so that within a run limited to 5000 tasks, as
+# cooperace-run limits it, CoOpeRace itself keeps 900 even when every component
+# reaches its limit.
 TASK_LIMIT = 1024
 PROGRAM_TASK_LIMIT = 2048
 
 
 @dataclass(frozen=True)
 class ComponentSpec:
-    """A component CoOpeRace can run. `name` is its name in the conf, `module`
-    the name of its BenchExec tool-info module, imported when the component is
-    first run, `directory` its name in fm-tools, which is its directory under
-    tools/ (where download-tools.py unpacks it) and its key in
-    tools-options.json, `witness` the WitnessSpec of its witness files, and
-    `task_limit` the most tasks its run may have at once (TASK_LIMIT), or
-    None for no limit. The options it is run with are those of its
-    ComponentVersion, before those of `witness`.
+    """A component CoOpeRace can run:
 
-    `gets_memory_limit` says whether the tool-info module's cmdline is given
-    the component's memory limit in its ResourceLimits, as BenchExec gives a
-    tool the run's (ComponentRunner.command): for a component whose tool-info
-    module passes it on and that sizes itself from it. Every other module is
-    given empty ResourceLimits, so that its command line stays the one the
-    competition's options give.
+    - `name`: its name in the conf;
+    - `module`: its BenchExec tool-info module, which `tool` imports;
+    - `directory`: its name in fm-tools, which is its directory under tools/
+      (where download-tools.py unpacks it) and its key in tools-options.json;
+    - `witness`: the WitnessSpec of its witness files;
+    - `task_limit`: the most tasks its run may have at once (TASK_LIMIT), or
+      None for no limit;
+    - `gets_memory_limit`: whether the tool-info module's cmdline is given the
+      component's memory limit in its ResourceLimits, as BenchExec gives a
+      tool the run's (ComponentRunner.command). This is for a module that
+      puts the limit on the command line. Every other module is given empty
+      ResourceLimits, so that its command line stays the one the
+      competition's options give;
+    - `budget_variable`: the environment variable from which the component
+      reads the seconds it may plan with, None for one that reads none.
 
-    `budget_variable` names the environment variable from which the
-    component itself reads the seconds it may plan with, None for one that
-    reads none. A component with a budget_variable is run with it set to
-    the run's CPU-time budget if it is the run's first component, and else
-    to what is left of that budget when it starts (component_time_budget,
-    in whole seconds rounded up: budget_seconds), never to its own CPU-time
-    limit: its own default is the competition's budget (iekke: 870 under
-    900 s), so started first under the run's budget of 870 s it is told what
-    the competition told it, and started late it is told the time the run
-    really has. Its CPU-time limit then ends it, as it
-    ends any component, and a verdict of a run that a limit ended is not
-    accepted in the first-verdict mode. No margin is subtracted: the run's
-    budget (870 of 900 s) already keeps CoOpeRace's own end out of the
-    competition's limit. Its command line is unchanged."""
+    The component is run with the options of its ComponentVersion, followed
+    by those of `witness`.
+
+    `budget_variable` is set to the run's CPU-time budget for the run's first
+    component, and for a later one to what is left of that budget when it
+    starts (component_time_budget). So a component that starts first plans as
+    it does in the competition, where iekke's default is 870 of the 900 s, and
+    one that starts late plans with the time the run really has. The
+    component's own CPU-time limit does not enter: it ends the component, as
+    it ends any other."""
 
     name: str
     module: str
@@ -172,33 +168,30 @@ REGISTRY = {spec.name: spec for spec in (
     # Goblint prints "SV-COMP result: ..." only when run through the portfolio
     # its fm-tools options name (--portfolio-conf conf/svcomp27/seq.txt, a path
     # relative to Goblint's directory, the working directory of its run).
-    #Witness: witness.yaml.path; the svcomp27 portfolio writes no graphml witness.
-    #Goblint 24080342 (svcomp27-0-g9febbae9c), like 24040934 and 23770235 before it, writes its default
-    #correctness witness:
-    #an invariant_set of format 2.0, or, where an invariant uses a ghost variable,
-    #ghost_instrumentation and invariant_set both of format 2.1. Restricting it to
-    #ghost_instrumentation (witness.yaml.entry-types) writes [] where it has no ghost,
-    #and the ghost entry alone states no invariant, which validators rarely confirm.
-    #exp.region-offsets: the svcomp27 configuration turns it on, and it gives a wrong
-    #no-data-race true on races between fields of one struct; it is turned off here.
+    # witness.yaml.path names its witness file. Goblint writes its default
+    # correctness witness: an invariant_set of format 2.0, or, where an
+    # invariant uses a ghost variable, ghost_instrumentation and invariant_set,
+    # both of format 2.1. It is not restricted to ghost_instrumentation
+    # (witness.yaml.entry-types): that entry alone states no invariant, which
+    # validators rarely confirm, and without a ghost the file holds only [].
+    # exp.region-offsets, which Goblint's svcomp27 configuration turns on, is
+    # turned off: it gives a wrong true of no-data-race on races between fields
+    # of one struct.
     ComponentSpec("Goblint", "benchexec.tools.goblint", "goblint",
                   witness=WitnessSpec("run", ("--set", "witness.yaml.path", "{dir}/witness.yml",
                                               "--set", "exp.region-offsets", "false"),
                                       ("witness.yml",))),
-    #The wrapper deagle (4.2.0, 10.5281/zenodo.24278298, as 24150501 before it) runs deagle_exe
-    #with --yaml-witness witness.yml in its working directory, Deagle's directory, for every
-    #property, and deletes the file before each run of deagle_exe and unless it answers true or
-    #false (4.1.0, 23488039, wrote error-witness.yml). The archive of 24278298 holds a
-    #witness.yml of its smoke test, of 16 November; only what a run writes into the overlay of
-    #Deagle's directory is collected, so it never counts
+    # The wrapper deagle runs deagle_exe with --yaml-witness witness.yml in its
+    # working directory, Deagle's directory, for every property, and deletes the
+    # file unless it answers true or false. The archive holds a witness.yml of
+    # its smoke test. It never counts, because only what a run writes into the
+    # overlay of Deagle's directory is collected.
     ComponentSpec("Deagle", "benchexec.tools.deagle", "deagle",
                   witness=WitnessSpec("component", (), ("witness.yml",))),
-    #Dartagnan-SVCOMP.sh sets DAT3M_OUTPUT to output/ in its own directory, Dartagnan's,
-    #which is also the working directory of its run, and has no option for another one.
-    #Version svcomp27 writes output/witness.yml; svcomp26 writes only output/witness.graphml
-    #Its tool-info module is BenchExec e7b7d4a4's, which reads Dartagnan svcomp27's race report and
-    #passes the task's data model (--data-model=ILP32 or LP64), and gives ERROR, never a plain
-    #"false", for a failure it does not recognize (toolinfo/dartagnan.py)
+    # Dartagnan-SVCOMP.sh writes into output/ in its own directory, Dartagnan's,
+    # which is also the working directory of its run, and has no option for
+    # another one. toolinfo/dartagnan.py says why its tool-info module is not the
+    # one of the bundled BenchExec.
     ComponentSpec("Dartagnan", "src.cooperace.toolinfo.dartagnan", "dartagnan",
                   witness=WitnessSpec("component", (), ("output/witness.yml",))),
     ComponentSpec("ULTIMATE Automizer", "benchexec.tools.ultimateautomizer", "uautomizer",
@@ -209,48 +202,45 @@ REGISTRY = {spec.name: spec for spec in (
                   witness=_ULTIMATE_WITNESS),
     ComponentSpec("nacpa", "benchexec.tools.nacpa", "nacpa"),
     ComponentSpec("CPAchecker", "benchexec.tools.cpachecker", "cpachecker"),
-    #sv-sanitizers.py writes witness.yml into its working directory, its own directory.
-    #It runs the task's program, whose threads count as its tasks (TASK_LIMIT).
+    # sv-sanitizers.py writes witness.yml into its working directory, its own
+    # directory. It runs the task's program (PROGRAM_TASK_LIMIT).
     ComponentSpec("sv-sanitizers", "benchexec.tools.sv-sanitizers", "sv-sanitizers",
                   witness=WitnessSpec("component", (), ("witness.yml",)), task_limit=PROGRAM_TASK_LIMIT),
-    #iekke 2.0 (10.5281/zenodo.24279954): its wrapper iekke writes witness.yml into its working
-    #directory, iekke's directory: a violation_sequence 2.2 for a false of no-data-race,
-    #unreach-call and no-overflow, an invariant_set 2.1 with content [] for a true of
-    #unreach-call and no-overflow, none for valid-memsafety, for a no-data-race true or for a
-    #false of its concrete (gcc sanitizer) run. witness-content.yml (an intermediate) and
-    #error-witness.graphml are never delivered. The wrapper reads its time budget, in wall-clock
-    #seconds from its start, from DEAGLE_BUDGET (default 870 under the 900 s limit; read as
-    #float(os.environ.get("DEAGLE_BUDGET", "870")), so "870" is its default exactly), and its
-    #memory from the tightest cgroup memory.max above it, which is the component's share. Its
-    #concrete guard compiles the task with a sanitizer and runs the program, whose threads count as
-    #its tasks (PROGRAM_TASK_LIMIT)
+    # The wrapper iekke writes witness.yml into its working directory, iekke's
+    # directory: a violation_sequence of format 2.2 for a false of no-data-race,
+    # unreach-call and no-overflow, and an invariant_set of format 2.1 that holds
+    # no invariant for a true of unreach-call and no-overflow. It writes none for
+    # valid-memsafety, for a true of no-data-race, and for a false that it found
+    # by running the program. Its files witness-content.yml and
+    # error-witness.graphml are never delivered. It reads its time budget, in
+    # seconds of wall time from its start, from DEAGLE_BUDGET (870 if that is not
+    # set), and its memory limit from the tightest memory.max of the cgroups
+    # above it, which is the component's share. It runs the task's program,
+    # compiled with a sanitizer (PROGRAM_TASK_LIMIT).
     ComponentSpec("iekke", "benchexec.tools.iekke", "iekke", witness=WitnessSpec("component", (), ("witness.yml",)),
                   task_limit=PROGRAM_TASK_LIMIT, budget_variable="DEAGLE_BUDGET"),
     ComponentSpec("RacerF", "benchexec.tools.racerf", "racerf"),
-    #IKOS-ConC svcomp27: bin/svcomp_witness.py writes a violation witness of format 2.2 to
-    #--out (default witness.yml in its working directory) only for a confirmed race. The
-    #tool-info module is not in the bundled BenchExec 3.35; toolinfo/ holds the bench-defs' copy.
+    # bin/svcomp_witness.py writes a violation witness of format 2.2 to --out,
+    # only for a confirmed race. The bundled BenchExec 3.35 has no tool-info
+    # module for IKOS-ConC (toolinfo/ikos_conc.py).
     ComponentSpec("IKOS-ConC", "src.cooperace.toolinfo.ikos_conc", "ikos-conc",
                   witness=WitnessSpec("run", ("--out", "{dir}/witness.yml"), ("witness.yml",))),
-    #Theta svcomp27 (8.10.1, 10.5281/zenodo.24128717): theta-start.sh runs theta.jar in its
-    #working directory, Theta's directory, which writes witness.yml (and witness.graphml, never
-    #delivered) there for a false and for a true of unreach-call and no-overflow (none for a
-    #true of no-data-race); the archive ships neither. BenchExec's theta module passes the
-    #run's memory limit as --memlimit, so CoOpeRace passes the component's (gets_memory_limit)
-    #and the command line has the competition's form. With and without CoOpeRace,
-    #theta-start.sh starts the portfolio's JVM with -Xmx14210m and the portfolio runs each
-    #configuration in a child JVM with -Xmx1420m, whatever --memlimit says. The portfolio's
-    #time slices are fixed (they assume the 900 s of the competition); a CPU-time limit of
-    #CoOpeRace's ends it early.
+    # theta-start.sh runs theta.jar in its working directory, Theta's directory,
+    # which writes witness.yml (and witness.graphml, never delivered) there for a
+    # false and for a true of unreach-call and no-overflow. BenchExec's module
+    # passes the run's memory limit as --memlimit, so CoOpeRace gives it the
+    # component's (gets_memory_limit) and the command line has the competition's
+    # form; theta-start.sh starts the JVM with -Xmx14210m whatever --memlimit
+    # says. The time slices of Theta's portfolio are fixed and assume the 900 s
+    # of the competition, so a CPU-time limit in the conf ends it early.
     ComponentSpec("Theta", "benchexec.tools.theta", "theta",
                   witness=WitnessSpec("component", (), ("witness.yml",)), gets_memory_limit=True),
-    #SAF svcomp27 (0.1.0, 10.5281/zenodo.24267653): bin/saf verify writes its witness to --witness,
-    #default witness.yml in its working directory, SAF's directory, and nothing for unknown; fm-tools
-    #gives no options, and the tool-info module (toolinfo/saf.py, not in the bundled BenchExec 3.35)
-    #passes the property file and --data-model. SAF reads no memory limit; its own time budget is
-    #850 s (--timeout, not passed), so a CPU-time limit of CoOpeRace's below that ends it by a kill.
-    #To confirm a false it compiles the task with clang-21 and runs the program natively under a
-    #sanitizer, so the program's threads count as its tasks (PROGRAM_TASK_LIMIT).
+    # "saf verify" writes witness.yml into its working directory, SAF's directory,
+    # and none for unknown. It reads no memory limit, and its own time budget is
+    # 850 s, so a lower CPU-time limit in the conf ends it by a kill. To confirm
+    # a false, it compiles the task with clang-21 and runs the program under a
+    # sanitizer (PROGRAM_TASK_LIMIT). The bundled BenchExec 3.35 has no tool-info
+    # module for SAF (toolinfo/saf.py).
     ComponentSpec("SAF", "src.cooperace.toolinfo.saf", "saf",
                   witness=WitnessSpec("component", (), ("witness.yml",)), task_limit=PROGRAM_TASK_LIMIT),
 )}
@@ -342,25 +332,24 @@ DEFAULT_DATA_MODEL = "ILP32"
 class ComponentRunner:
     """Runs the components of the steps of a strategy on one task: the
     StepRunner that strategy.execute is given. It holds the task (`file`,
-    `property_file`, `data_model`, and `property_name`, the name of the
-    property in `property_file`, a key of properties.FORMULAS, which cli
-    recognizes; no-data-race if not given), the components it can run
-    (`registry`), their versions and options (`versions`, by fm-tools name),
-    the directory that holds their directories (`tools_dir`, tools/ in
-    TOOL_DIR, wherever the working directory is) and, between prepare and
-    cleanup, the work directory with one directory per component run
-    (`work_dir`).
+    `task_path`, `property_file`, `property_name` and `data_model`), the
+    components it can run (`registry`), their versions and options
+    (`versions`, by fm-tools name), the directory that holds their directories
+    (`tools_dir`, tools/ in TOOL_DIR, wherever the working directory is) and,
+    between prepare and cleanup, the work directory with one directory per
+    component run (`work_dir`).
 
-    `data_model` is the value of `--arch`: one of DATA_MODELS, or None when
-    the option was not given, which means DEFAULT_DATA_MODEL (reported on
-    stderr). Any other value raises ValueError: given to the components as it
-    is, the Goblint and ULTIMATE tool-info modules raise
-    UnsupportedFeatureException inside run_component and Dartagnan's ignores
-    it. A `property_name` that is not a key of properties.FORMULAS raises
-    ValueError. `registry` is copied, so that the unit tests can add stub
-    components to the copy. `versions` is copied too; None reads them from
-    OPTIONS_FILE in TOOL_DIR (read_component_versions, which raises
-    OptionsFileError)."""
+    `task_path` is the task's path as CoOpeRace was given it, `file` if None;
+    the delivered witness names it (deliver). `property_name` is the name of
+    the property in `property_file`, a key of properties.FORMULAS, which cli
+    recognizes; any other name raises ValueError. `data_model` is the value of
+    `--arch`: one of DATA_MODELS, or None when the option was not given, which
+    means DEFAULT_DATA_MODEL and is reported on stderr. Any other value raises
+    ValueError here, because most tool-info modules would refuse it only when
+    their component starts, and some would pass it on. `registry` is copied,
+    so that the unit tests can add stub components to the copy. `versions` is
+    copied too; None reads them from OPTIONS_FILE in TOOL_DIR
+    (read_component_versions, which raises OptionsFileError)."""
 
     def __init__(self, file: str, property_file: str, data_model: str | None,
                  registry: Mapping[str, ComponentSpec] = REGISTRY,
@@ -374,40 +363,43 @@ class ComponentRunner:
         elif data_model not in DATA_MODELS:
             raise ValueError(f"unsupported data model {data_model!r}, expected one of {', '.join(DATA_MODELS)}")
         self.file = file
-        #The task's path as CoOpeRace was given it (relative, as BenchExec gives it), which the
-        #delivered witness names instead of `file` (deliver)
         self.task_path = task_path if task_path is not None else file
         self.property_file = os.path.abspath(property_file)
         self.property_name = property_name
         self.data_model = data_model
 
-        #The components this runner can run, by name
+        # The components this runner can run, by name
         self.registry = dict(registry)
-        #The installed version and the options of each component, by fm-tools name
+        # The installed version and the options of each component, by fm-tools name
         if versions is None:
             versions = read_component_versions(os.path.join(TOOL_DIR, OPTIONS_FILE))
         self.versions = dict(versions)
-        #The directory that holds the components' directories
+        # The directory that holds the components' directories
         self.tools_dir = os.path.join(TOOL_DIR, "tools")
         self.work_dir = None
-        #The tool-info object of each component, by name (tool_of)
+        # The tool-info object of each component, by name (tool_of)
         self.tools = {}
         self.tools_lock = threading.Lock()
-        #How many components run_component has started in this run (under tools_lock): the
-        #first one is told the run's whole time budget (component_time_budget)
+        # How many components run_component has started in this run (under tools_lock): the
+        # first one is told the run's whole time budget (component_time_budget)
         self.started = 0
 
     def installation_problems(self, names: list[str]) -> list[str]:
-        """One message for each component of `names` (conf names, keys of
-        `registry`) that cannot be run as installed, each on one line naming
-        the component: its tool-info module's `executable` raises
-        ToolNotFoundException for the component's directory under `tools_dir`;
-        or `versions` has no ComponentVersion for it; or the DOI recorded in
-        its directory (installed_doi) is not that ComponentVersion's, so that
-        its options might be those of another version. Empty if every
-        component can be run. Starts no component. Any other exception from
-        making the tool-info object or finding the executable is not
-        reported here: run_step reports it as an error of that step."""
+        """One message, on one line that names the component, for each component
+        of `names` (conf names, keys of `registry`) that cannot be run as
+        installed; empty if every one can. A component cannot be run if
+
+        - its tool-info module's `executable` raises ToolNotFoundException for
+          its directory under `tools_dir`, or
+        - `versions` has no ComponentVersion for it, or
+        - the DOI recorded in its directory (installed_doi) is not that of its
+          ComponentVersion, whose options might then be those of another
+          version.
+
+        No component is run on the task, but `executable` of Deagle's module
+        asks Deagle for its version. Any other exception from making the
+        tool-info object or finding the executable is not reported here:
+        run_step reports it as an error of that step."""
         problems = []
         for name in names:
             spec = self.registry[name]
@@ -419,7 +411,7 @@ class ComponentRunner:
                                 "run scripts/download-tools.py")
                 continue
             except Exception:
-                #Reported with its traceback when run_step makes the tool-info object
+                # Reported with its traceback when run_step makes the tool-info object
                 continue
             version = self.versions.get(spec.directory)
             if version is None:
@@ -435,9 +427,8 @@ class ComponentRunner:
 
     def container_problems(self) -> list[str]:
         """One message if BenchExec cannot run a component in its container
-        here (execution.container_works on `tools_dir`), which is the case
-        outside runexec and benchexec on Ubuntu 24.04; else none. Starts no
-        component."""
+        here (execution.container_works on `tools_dir`), as from a plain shell
+        on Ubuntu 24.04; else none. Starts no component."""
         from . import execution  # imports benchexec.runexecutor, which needs Linux
 
         if execution.container_works(self.tools_dir):
@@ -469,23 +460,25 @@ class ComponentRunner:
         """Runs the config.Step `step` with run_component in the ComponentGroup
         `group` and returns the Outcome run_component returns.
 
-        An Exception from making the tool-info object (ComponentSpec.tool,
-        which imports its module) or from run_component, from setting the run up
-        (for example ToolNotFoundException from the tool-info module's
-        `executable`) or from the run, makes this step a step without a
-        verdict: the traceback goes to stderr, the component's block is
-        printed with status "ERROR (<exception class>: <message>)" and result
-        "unknown", and NO_OUTCOME is returned, which the strategy counts as
-        no verdict. The block names the component by the tool-info
-        object's name(), or by the conf's name if there is no such object.
-        StopSignal is a BaseException and propagates."""
+        An Exception makes this step a step without a verdict, whether it comes
+        from making the tool-info object (ComponentSpec.tool, which imports its
+        module), from setting the run up (for example ToolNotFoundException
+        from the tool-info module's `executable`) or from the run: the
+        traceback goes to stderr, the component's block is printed with status
+        "ERROR (<exception class>: <message>)" and result "unknown", and
+        NO_OUTCOME is returned, which the strategy counts as no verdict. A run
+        that execution.execute_run gave up (execution.ComponentHang) has the
+        status of that exception instead, and no traceback. The block names
+        the component by the tool-info object's name(), or by the conf's name
+        if there is no such object. StopSignal is a BaseException and
+        propagates."""
         name = step.component
         try:
             actor = self.tool_of(step.component)
             name = actor.name()
             return self.run_component(actor, step, group)
         except Exception as error:
-            #A run that execute_run gave up (execution.ComponentHang) has a status of its own
+            # A run that execute_run gave up (execution.ComponentHang) has a status of its own
             status = getattr(error, "status", None)
             if status is None:
                 traceback.print_exc()
@@ -505,19 +498,18 @@ class ComponentRunner:
     def probe_versions(self, names: Iterable[str]) -> None:
         """Determines, before any component starts, the version of each
         component of `names` whose tool-info module is one of ULTIMATE's
-        (benchexec.tools.ultimate.UltimateTool). Its cmdline asks for the
-        version, which starts the tool's wrapper and several Java processes
-        in CoOpeRace's own process, outside any container and limit; done
-        when the component starts, that ran beside the stopping of the
-        previous phase's components. The probe runs once here, in a daemon
-        thread, for at most VERSION_PROBE_SECONDS, and the object of tool_of
-        keeps the result (the module caches version() per object). If the
-        probe fails or takes longer, the object's version() returns
-        UNKNOWN_VERSION instead, with a line "CoOpeRace: ..." on stderr;
-        cmdline then takes the default (wrapper) command line, which is the
-        one CoOpeRace's options give in any case, since only the
-        SV-COMP 2017 version is treated otherwise. Any exception from making
-        the object or finding the executable is left to run_step."""
+        (benchexec.tools.ultimate.UltimateTool). The cmdline of such a module
+        asks for the version, which starts the tool's wrapper and several Java
+        processes outside any container and limit. Here that happens once,
+        while no component runs, in a daemon thread and for at most
+        VERSION_PROBE_SECONDS, and the object of tool_of keeps the result (the
+        module caches version() per object).
+
+        If the probe fails or takes longer, the object's version() returns
+        UNKNOWN_VERSION instead, with a line "CoOpeRace: ..." on stderr.
+        cmdline then makes the command line of the tool's wrapper, as for every
+        version but that of SV-COMP 2017. An exception from making the object
+        or finding the executable is left to run_step."""
         from benchexec.tools.ultimate import UltimateTool
 
         for name in names:
@@ -542,7 +534,7 @@ class ComponentRunner:
             try:
                 thread.start()
             except RuntimeError as error:
-                #The machine is out of tasks: go on without the version, as after a failed probe
+                # The machine is out of tasks: go on without the version, as after a failed probe
                 outcome["error"] = error
             else:
                 thread.join(VERSION_PROBE_SECONDS)
@@ -577,9 +569,9 @@ class ComponentRunner:
           absolute paths here, so they are passed as they are;
         - the working directory is `actor.working_directory(executable)`,
           relative to the tool directory, as BenchExec's is relative to the
-          directory it runs in, which SV-COMP makes the tool's directory. The
-          default, os.curdir, which every module of REGISTRY keeps in
-          BenchExec 3.31, so gives the tool directory;
+          directory it runs in, which SV-COMP makes the tool's directory.
+          Every module of REGISTRY keeps the default, os.curdir, which gives
+          the tool directory;
         - the environments are `actor.environment(executable)`, and, for a
           component with a `spec.budget_variable` and a `budget` in seconds
           (component_time_budget; None: none), that variable set to
@@ -609,40 +601,38 @@ class ComponentRunner:
         """Runs the component `actor` of the config.Step `step` on the task in
         the ComponentGroup `group`, with the step's limits, and prints its
         block. Returns the Outcome of its verdict if `step.accept` accepts the
-        verdict and `group` was not stopped, and NO_OUTCOME otherwise. The
-        Outcome's witness_files hold the one file the component wrote during
-        this run that counts for the verdict on `property_name`, or none if no
-        file counts; the verdict is returned either way. A file counts if
-        witnesses.passing_witness accepts it, with the sub-property its
-        result names (witnesses.subproperty_of), except in the first-verdict
-        mode with `step.witness_lint` for a verdict whose witness the witness
-        table requires: then linted_witness decides.
+        verdict and `group` was not stopped, and NO_OUTCOME otherwise.
+
+        The Outcome's witness_files hold the one file the component wrote
+        during this run that counts for the verdict on `property_name`, or
+        none if no file counts; the verdict is returned either way. A file
+        counts if witnesses.passing_witness accepts it, with the sub-property
+        that the result names (witnesses.subproperty_of). In the first-verdict
+        mode with `step.witness_lint`, linted_witness decides instead for a
+        verdict whose witness the witness table requires.
 
         In the first-verdict mode (`step.first_verdict`), a verdict of a run
         that RunExecutor ended for a limit or a stop (a termination reason,
         such as "cputime" or "memory") is no verdict: NO_OUTCOME, after the
-        block (with result "unknown") and a line that says so. The
-        Outcome's witness_files are the component's own file that counts, or
-        none, and the Outcome has `measured` and `witness_passes`.
+        block (with result "unknown") and a line that says so. The Outcome of
+        any other verdict has `measured` and `witness_passes`.
 
-        The component's entry in the registry is looked up by the conf's name
-        of the component, `step.component`, which config.load has checked is
-        in the registry, and its options in `versions`, which
-        installation_problems has checked hold it; the case of `actor.name()`
-        (BenchExec's sv-sanitizers module names itself "SV-sanitizers") does
-        not matter. The block is printed under `actor.name()`.
+        The component runs as `command` says, with execution.execute_run and
+        the limits of announce_limits and announce_task_limit. Its witness
+        files end up in `witness_dir`, the directory made for this run, and
+        its output in `witness_dir`.log beside it. A component whose
+        WitnessSpec writes into that directory gets it with full access; one
+        that writes under its own directory writes into the overlay, from
+        which RunExecutor moves the files (result_files_patterns).
 
-        It runs as `command` says, with execution.execute_run and the limits
-        of announce_limits and announce_task_limit, with its output in `witness_dir`.log beside
-        `witness_dir`, the directory made for this run. Its witness files end
-        up in `witness_dir`: a component whose WitnessSpec writes there gets
-        it with full access; one that writes under its own directory writes
-        into the overlay, from which RunExecutor moves them
-        (result_files_patterns)."""
+        The component is looked up in `registry` by the conf's name,
+        `step.component`, and in `versions`; config.load and
+        installation_problems have checked that both hold it. The block is
+        printed under `actor.name()`."""
         from . import execution  # imports benchexec.runexecutor, which needs Linux
 
         spec = self.registry[step.component]
-        #A directory of this run, in which the component's witnesses end up
+        # A directory of this run, in which the component's witnesses end up
         witness_dir = tempfile.mkdtemp(prefix=actor.name().replace(" ", "_") + "-", dir=self.work_dir)
         memory, cpu = announce_limits(step)
         with self.tools_lock:
@@ -661,11 +651,11 @@ class ComponentRunner:
         witness_files = witness_files_in(spec.witness, witness_dir)
 
         if group.stopped:
-            #Another component's verdict was returned, or CoOpeRace is stopping:
-            #the component was ended or never started, and its result is not used.
-            #This check is also why component_status never gets a returncode of
-            #None: execute_run returns None only when the group was already
-            #stopped, and a group never becomes unstopped.
+            # Another component's verdict was returned, or CoOpeRace is stopping:
+            # the component was ended or never started, and its result is not used.
+            # This check is also why component_status never gets a returncode of
+            # None: execute_run returns None only when the group was already
+            # stopped, and a group never becomes unstopped.
             print_component_run(actor.name(), tool_result, "stopped by CoOpeRace", None)
             return NO_OUTCOME
 
@@ -706,12 +696,11 @@ class ComponentRunner:
         """The first of `witness_files` (GraphML files left out) that counts by
         WitnessLint (witnesslint.lint_delivered: a copy as deliver would
         deliver it, under the name DELIVERED_NAME, on the task's program), or
-        None. A file counts if the
-        linter says it is valid; not if it says it is invalid; and, where the
-        linter fails technically or its self-test failed
-        (witnesslint.self_test_problems), if witnesses.passing_witness
-        accepts it, with a line "CoOpeRace: WARNING: ..." that says so. Each
-        outcome is printed on a line "CoOpeRace: WitnessLint ..."."""
+        None. A file counts if the linter says it is valid, and not if it says
+        it is invalid. Where the linter fails technically or its self-test
+        failed (witnesslint.self_test_problems), witnesses.passing_witness
+        decides, and a line "CoOpeRace: WARNING: ..." says so. Each outcome is
+        printed on a line "CoOpeRace: WitnessLint ..."."""
         from . import witnesslint
 
         problems = witnesslint.self_test_problems(step.run_cpu_time_budget)
@@ -812,7 +801,7 @@ def announce_limits(step: Step) -> tuple[int | None, int | None]:
     memory, cpu = component_memory_limit(step), component_cpu_time_limit(step)
     lines = []
     if memory is None and isinstance(step.memory_limit, str):
-        #A percentage that run_memory_limit could not resolve
+        # A percentage that run_memory_limit could not resolve
         lines.append(f"Memory limit of {step.component}: none "
                      f"(no cgroup memory limit found for \"{step.memory_limit}\")")
     if memory is not None:
@@ -833,13 +822,12 @@ def component_time_budget(step: Step, used: float | None, first: bool = False) -
     that the run has used when the component starts (run_cpu_seconds; None:
     unknown, taken as 0), at least 0.
 
-    The first component is told the whole budget although CoOpeRace's own
-    start (about 5 s of CPU time in the competition image: installation and
-    version checks) has used some of it, so that it plans as in the
-    competition, where its run starts at 0 s; the run's budget, 870 of the
-    900 s, still ends it before the competition's limit. The component's own
-    CPU-time limit does not enter: it ends the component, but does not shape
-    its plan (see ComponentSpec)."""
+    The first component is told the whole budget, although CoOpeRace's own
+    start has used a little of it, so that it plans as in the competition,
+    where its run starts at 0 s. The run's budget, 870 of the 900 s, still
+    ends it before the competition's limit does. The component's own CPU-time
+    limit does not enter: it ends the component, but does not shape its plan
+    (see ComponentSpec)."""
     if step.run_cpu_time_budget is None:
         return None
     if first:
@@ -895,18 +883,21 @@ def component_status(actor: BaseTool2, cmdline: list[str], tool_result: subproce
                      termination_reason: str | None = None) -> str:
     """The status BenchExec would give the run `tool_result` (an
     execution.FinishedRun) of `actor` with the command line `cmdline`, which
-    RunExecutor ended with `termination_reason` (None: it ended by itself):
-    `actor.determine_result` on a Run as benchexec.model.Run.set_result
-    makes it, with the lines of output_lines; an unspecific result
-    (unknown, error or done) refined as benchexec.model.Run._analyze_result
-    (BenchExec 3.31 to 3.35) refines it: TERMINATION_STATUSES of the
-    termination reason ("TIMEOUT", "OUT OF MEMORY"), else "ABORTED",
-    "SEGMENTATION FAULT", "KILLED" or "KILLED BY SIGNAL <n>" for the signal
-    that ended it, or "ERROR (<code>)" for an error with a non-zero exit code.
-    Unlike BenchExec, which writes a specific result found after a limit as
-    "TIMEOUT (true)", a specific result is kept, so outside the first-verdict
-    mode a verdict a component printed before its limit ended it is still
-    accepted; in that mode run_component refuses it."""
+    RunExecutor ended with `termination_reason` (None: it ended by itself).
+
+    It is what `actor.determine_result` returns for a Run that is made as
+    benchexec.model.Run.set_result makes it, with the lines of output_lines.
+    An unspecific result (unknown, error or done) is refined as
+    benchexec.model.Run._analyze_result refines it: to the
+    TERMINATION_STATUSES of the termination reason ("TIMEOUT", "OUT OF
+    MEMORY"), else to "ABORTED", "SEGMENTATION FAULT", "KILLED" or "KILLED BY
+    SIGNAL <n>" for the signal that ended the run, or to "ERROR (<code>)" for
+    an error with a non-zero exit code.
+
+    A specific result is kept, while BenchExec writes one found after a limit
+    as "TIMEOUT (true)". So outside the first-verdict mode a verdict that a
+    component printed before its limit ended it is still accepted; in that
+    mode run_component refuses it."""
     returncode = tool_result.returncode
     if returncode < 0:
         exit_code = butil.ProcessExitCode.create(signal=-returncode)
@@ -937,9 +928,9 @@ def component_status(actor: BaseTool2, cmdline: list[str], tool_result: subproce
 
 
 # The status of a run that RunExecutor ended, by its termination reason,
-# as benchexec.model gives it (_ERROR_RESULTS_FOR_TERMINATION_REASON, the same
-# in BenchExec 3.31 to 3.35). "killed" is a run that CoOpeRace stopped, which
-# run_component reports as "stopped by CoOpeRace" before any status is read.
+# as benchexec.model gives it (_ERROR_RESULTS_FOR_TERMINATION_REASON). "killed"
+# is a run that CoOpeRace stopped, which run_component reports as "stopped by
+# CoOpeRace" before any status is read.
 TERMINATION_STATUSES = {
     "cputime": bresult.RESULT_TIMEOUT,
     "cputime-soft": bresult.RESULT_TIMEOUT,
@@ -969,20 +960,19 @@ def output_lines(output: str) -> list[str]:
     return [line + "\n" for line in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
 
 
-#The statuses of a component, as BenchExec's tool-info modules return them, that
-#are a component's verdict "true" or "false" on each property (a key of
-#properties.FORMULAS). Any other status, among them a violation of another
-#property such as "false(unreach-call)" on a no-data-race task, is no verdict.
-#BenchExec's RESULT_FALSE_PROP, plain "false", is what a tool-info module
-#returns for a violation it cannot name, as SAF's (toolinfo/saf.py) for a line
-#"false"; CoOpeRace's copy of Dartagnan's module (toolinfo/dartagnan.py) gives
-#ERROR where BenchExec's gives a plain "false". BenchExec's
-#get_result_category scores it as the property's "false" on a task whose
-#expected verdict has no sub-property, but on a valid-memsafety task, whose
-#expected "false" names one (valid-deref, valid-free or valid-memtrack), it
-#is "result does not match property" (0 points) where the expected verdict
-#is false, and wrong (-16) where it is true; so for valid-memsafety only the
-#three statuses with a sub-property are a "false".
+# The statuses of a component, as BenchExec's tool-info modules return them,
+# that are its verdict "true" or "false" on each property (a key of
+# properties.FORMULAS). Any other status, among them a violation of another
+# property such as "false(unreach-call)" on a no-data-race task, is no verdict.
+#
+# A tool-info module returns a plain "false" (BenchExec's RESULT_FALSE_PROP) for
+# a violation it cannot name, as SAF's (toolinfo/saf.py) does for a line
+# "false". BenchExec's get_result_category scores it as the property's "false"
+# on a task whose expected verdict names no sub-property. The expected "false"
+# of a valid-memsafety task names one (valid-deref, valid-free or
+# valid-memtrack): there a plain "false" gets 0 points ("result does not match
+# property"), and on a task whose expected verdict is true it is wrong (-16). So
+# for valid-memsafety only the three statuses with a sub-property are a "false".
 ACCEPTED_STATUSES = {
     UNREACH_CALL: {"true": (bresult.RESULT_TRUE_PROP,),
                    "false": (bresult.RESULT_FALSE_REACH, bresult.RESULT_FALSE_PROP)},
@@ -1014,16 +1004,12 @@ def confirm_verdict(tool_acceptance_criteria: str, status: str, expected_verdict
 def reported_result(property_name: str, status: str) -> str:
     """What CoOpeRace prints after "CoOpeRace verdict: " for a status `status`
     of a component that confirm_verdict accepted on the property
-    `property_name`. For no-data-race it is "true" or "false(no-data-race)",
-    for both accepted "false" statuses: BenchExec's tool-info module for
-    CoOpeRace (since sosy-lab/benchexec#1337, the module SV-COMP 2027 uses)
-    passes the line through as the result, and the organizers' scoring counts
-    a plain "false" of an active participant as correct-unconfirmed (0
-    points) whatever the validators say. For another property it is `status`, the result BenchExec gives the
-    component alone, except that a plain "false" (accepted only for a
-    property without sub-properties) becomes "false(<property_name>)", which
-    BenchExec scores the same on a task of that property and which names the
-    property in the result."""
+    `property_name`: `status`, except that a plain "false" gets the name of the
+    property, as in "false(no-data-race)". The name matters because BenchExec's
+    tool-info module for CoOpeRace (since sosy-lab/benchexec#1337, the module
+    that SV-COMP 2027 uses) passes the line through as the result, and SV-COMP
+    counts a plain "false" of an active participant on no-data-race as
+    correct-unconfirmed (0 points) whatever the validators say."""
     if property_name == NO_DATA_RACE:
         return "true" if status == bresult.RESULT_TRUE_PROP else f"{bresult.RESULT_FALSE_PROP}({NO_DATA_RACE})"
     if status == bresult.RESULT_FALSE_PROP:
@@ -1103,11 +1089,10 @@ def witness_files_under(tool_dir: str) -> list[str]:
 
 def witness_files_to_file_root(witness_files: list[str], paths: Mapping[str, str] | None = None) -> None:
     """Copies the witness of one component run, the at most one file of the
-    Outcome of ComponentRunner.run_component, which witnesses.passing_witness
-    accepted, to the working directory as witness.yml, with every occurrence
-    of a key of `paths` replaced by its value (the task's path). Raises
-    ValueError for more than one file, and for a file whose name ends in
-    .graphml, which never passes."""
+    Outcome of ComponentRunner.run_component, to the working directory as
+    witness.yml, with every occurrence of a key of `paths` replaced by its
+    value (the task's path). Raises ValueError for more than one file, and for
+    a file whose name ends in .graphml, which never counts."""
     paths = {old: new for old, new in (paths or {}).items() if old and old != new}
     if len(witness_files) > 1:
         raise ValueError(f"more than one witness file to deliver: {', '.join(witness_files)}")
@@ -1128,9 +1113,9 @@ def witness_files_to_file_root(witness_files: list[str], paths: Mapping[str, str
 
 def remove_old_witness_files() -> None:
     """Removes witness.yml, the name witness_files_to_file_root delivers a
-    witness under, and witness.graphml, which earlier versions of CoOpeRace
-    delivered, from the working directory, so that one left there by an
-    earlier run is not delivered with this run's verdict."""
+    witness under, and witness.graphml, the name of a GraphML witness, from
+    the working directory, so that one left there by an earlier run is not
+    taken for the witness of this run's verdict."""
     for name in ("witness.graphml", "witness.yml"):
         try:
             os.remove(os.path.join(os.getcwd(), name))

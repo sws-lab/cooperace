@@ -76,9 +76,9 @@ def names_formulas(text: str, formulas: tuple[str, ...]) -> bool:
     """Whether `text`, the metadata.task.specification of a witness, names
     the formulas `formulas`: same_formulas, or, for a single formula, its LTL
     formula alone (ltl_formula), white space ignored. Both forms occur: most
-    components write the CHECK formula, IKOS-ConC svcomp27 writes
-    "G ! data-race", and the SV-COMP 2027 pre-run confirmed witnesses of
-    both (the witness format's schema says only "the SV-COMP format")."""
+    components write the CHECK formula, IKOS-ConC writes "G ! data-race", and
+    validators confirm witnesses of both (the witness format's schema says
+    only "the SV-COMP format")."""
     if same_formulas(text, formulas):
         return True
     return len(formulas) == 1 and ltl_formula(formulas[0]) == "".join(text.split())

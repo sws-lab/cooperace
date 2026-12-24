@@ -2,47 +2,45 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""The command line of CoOpeRace (the launcher `cooperace` calls main): reads
-the arguments, the property file and the conf, checks them and the
-installation, runs the conf's strategy for the property on the task, and
-prints "CoOpeRace verdict: <result>" as the last line of standard output,
-which BenchExec's tool-info module for CoOpeRace reads. <result> is what
-strategy.run_strategy decides: "unknown", "true", the "false" of the
-component the verdict is taken from (components.reported_result: the
-status with its property, as "false(no-data-race)", "false(unreach-call)",
-"false(no-overflow)" or, for valid-memsafety, "false(valid-deref)",
-"false(valid-free)" or "false(valid-memtrack)", which that module passes
-through as the result since sosy-lab/benchexec#1337; the module of the
-bundled BenchExec 3.35 would not), or "ERROR (contradiction: <name> <verdict>, ...)"
-when components of the deciding bracket contradict each other, which
-BenchExec scores as an error.
+"""The command line of CoOpeRace. main, which the launcher `cooperace` calls,
+checks the arguments, the property file, the conf and the installation, runs
+the conf's strategy for the property on the task, and prints "CoOpeRace
+verdict: <result>" as the last line of standard output. <result> is one of
 
-The task, the property file and `--conf` are paths relative to the working
-directory; without `--conf`, DEFAULT_CONF of TOOL_DIR is read. The property
-is recognized from the formulas in the property file (properties.recognize),
-never from a file name or path. A property file with formulas of no property
-in properties.FORMULAS, and a property the conf gives no strategy for
-(config.load_strategies), are refused as a defect of the property below.
-The witness table conf/witnesses.json of TOOL_DIR is checked too
-(witnesses.table), and one that witnesses.load_table refuses is a defect of
-the installation.
+- "true", or the "false" of the component that the verdict is taken from,
+  which names what is violated, as in "false(no-data-race)" or
+  "false(valid-deref)" (components.reported_result);
+- "unknown": no component gave a verdict that decides, or the verdict needs a
+  witness that no component wrote. A component that crashes gives no verdict;
+- "ERROR (contradiction: <name> <verdict>, ...)": components of the deciding
+  bracket contradict each other. BenchExec scores this as an error.
 
-Exit status and output. A verdict line is printed only for a run that was
-carried out, and then the status is 0; the result is "unknown" when no
-component gave a verdict that decides, also when a component crashed (its
-status is printed in its block and counts as no verdict), and when the
-verdict needs a witness that no component wrote. A defect of
-the command line, the property, the conf or the installation, and an
-exception of CoOpeRace's own while the components run, end CoOpeRace without
-a verdict line: each problem is one line "CoOpeRace: error: <problem>" on
-stderr (an unexpected exception adds its traceback) and the status is 1;
-so does a run where BenchExec cannot run a component in its container,
-that is, outside runexec and benchexec (ComponentRunner.container_problems);
-argparse refuses a command line with status 2. BenchExec's tool-info module
-reads a run without a verdict line as ERROR, not UNKNOWN. No component is
-started in these cases, except that an exception while they run first stops
-every component. After SIGTERM, SIGINT or SIGHUP, CoOpeRace ends by that
-signal (strategy.execute)."""
+BenchExec's tool-info module for CoOpeRace reads this line, and reads a run
+without it as ERROR. Since sosy-lab/benchexec#1337 the module passes a
+"false(...)" through as the result; the one in the bundled BenchExec 3.35 is
+older and reads it as ERROR too.
+
+The arguments are the task (a C file), `--prop` (the property file), `--arch`
+(the task's data model, ILP32 if not given) and `--conf` (the conf,
+DEFAULT_CONF of TOOL_DIR if not given), or `--version`. Paths are relative to
+the working directory. The property is recognized by the formulas in the
+property file (properties.recognize), not by the name of the file.
+
+Exit status:
+
+- 0, with the verdict line: the run was carried out.
+- 1, without it: there is a problem with the command line, the property (also
+  one that the conf has no strategy for), the conf or the installation (the
+  components, their options, the witness table), or BenchExec cannot run a
+  component in its container here (ComponentRunner.container_problems). Each
+  problem is one line "CoOpeRace: error: <problem>" on stderr, and no
+  component is started. An exception of CoOpeRace's own while the components
+  run ends it in the same way, after every component has been stopped; its
+  traceback follows the line.
+- 2, without it: argparse refused the command line.
+- After SIGTERM, SIGINT or SIGHUP, CoOpeRace stops the components and ends by
+  that signal, without the verdict line (strategy.execute).
+"""
 from __future__ import annotations
 
 import argparse
@@ -147,7 +145,8 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    abs_path = os.path.abspath(args.filepath) # to run outside benchexec
+    # The components run in working directories of their own
+    abs_path = os.path.abspath(args.filepath)
 
     try:
         property_name = read_property(args.prop)
@@ -158,8 +157,8 @@ def main() -> None:
             witnesses.table()
         except witnesses.WitnessTableError as error:
             raise SetupError(str(error)) from error
-        #Before the runner is made, which reports a missing --arch on stderr,
-        #so that a refused conf or property gives one line there
+        # Before the runner is made, which reports a missing --arch on stderr,
+        # so that a refused conf or property gives one line there
         strategy_for(load_strategies(conf, REGISTRY), property_name)
         try:
             runner = ComponentRunner(abs_path, args.prop, args.arch, property_name=property_name,
@@ -170,7 +169,7 @@ def main() -> None:
     except SetupError as error:
         error_exit(*error.problems)
     except Exception as error:
-        #A defect of CoOpeRace; strategy.execute has stopped every component
+        # A defect of CoOpeRace; strategy.execute has stopped every component
         print(f"CoOpeRace: error: {type(error).__name__}: {error}", file=sys.stderr)
         traceback.print_exc()
         sys.exit(1)
@@ -189,33 +188,32 @@ def load_strategies(conf: dict, known: Container[str]) -> dict[str, Strategy]:
 
 def strategy_for(strategies: dict[str, Strategy], property_name: str) -> Strategy:
     """The strategy for the property `property_name` in `strategies` (from
-    load_strategies). Raises SetupError if there is none: CoOpeRace then
-    checks no other property's strategy on the task, since that strategy's
-    components would be asked another question than the task's."""
+    load_strategies). Raises SetupError if there is none; the strategy for
+    another property is never used in its place."""
     if property_name not in strategies:
         raise SetupError(f"unsupported property {property_name}: the conf has no strategy for it")
     return strategies[property_name]
 
 
 def run(conf: dict, runner: ComponentRunner, group: ComponentGroup | None = None) -> str:
-    """Loads the conf `conf` (a dict) with load_strategies against the
-    components of `runner` (a components.ComponentRunner), takes its strategy
-    for `runner.property_name` (strategy_for), checks that each component of
-    every strategy of the conf is installed in the version whose options
-    `runner` has (ComponentRunner.installation_problems) and that BenchExec
-    can run a component in its container here
-    (ComponentRunner.container_problems), determines the versions of its
-    ULTIMATE components once (ComponentRunner.probe_versions), and runs the
-    strategy taken with strategy.execute in the ComponentGroup `group` (a new one if None).
-    Returns the result strategy.execute returns, which main prints after
+    """Runs the strategy that the conf `conf` (a dict) has for the property of
+    `runner` (a components.ComponentRunner) on its task, in the ComponentGroup
+    `group` (a new one if None), and returns the result that main prints after
     "CoOpeRace verdict: ".
 
-    Raises SetupError, before any component starts, for a conf that
-    config.load_strategies refuses, for a property the conf has no strategy
-    for, and for components that are not installed or not in that version,
-    also those of another property's strategy, so that a conf with such a
-    component is refused whatever the task's property, and where BenchExec
-    cannot run the container. An Exception of strategy.execute propagates."""
+    Before any component starts, it loads the conf (load_strategies), takes
+    the strategy (strategy_for), and checks that the components of every
+    strategy of the conf are installed in the version whose options `runner`
+    has (ComponentRunner.installation_problems), so that a conf with a missing
+    component is refused whatever the task's property, and that BenchExec can
+    run a component in its container here (ComponentRunner.container_problems).
+    It raises SetupError for whatever these checks find.
+
+    Then it drops the entries that the strategy ignores for this task (guard);
+    if none is left, the result is "unknown" and nothing runs. It determines
+    the versions of the ULTIMATE components once
+    (ComponentRunner.probe_versions) and runs the strategy with
+    strategy.execute, an Exception of which propagates."""
     strategies = load_strategies(conf, runner.registry)
     root = strategy_for(strategies, runner.property_name)
     names = [name for loaded in strategies.values() for name in loaded.tools]

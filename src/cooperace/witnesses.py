@@ -5,25 +5,19 @@
 """Which witness file of a component run counts as the witness of its verdict,
 by the witness formats SV-COMP accepts, which the witness table
 conf/witnesses.json of TOOL_DIR records (conf/README.md, "The witness table").
-A file counts only if `passes` holds for its text: it is a YAML list of
-entries, of which those of the verdict's kind (WITNESS_ENTRY_TYPES: a
-"violation_sequence" for false; an "invariant_set", a
-"ghost_instrumentation" or both for true) each have a different entry_type,
-one metadata.format_version in the bounds of the WitnessFormat, and a
-metadata.task.specification that names the formulas of the property, or, for
-valid-memsafety, those of the sub-property or of the whole property
-(names_specification). A GraphML
-file never counts. passing_witness picks the file of a run that counts.
 
-The check reads the witness's kind, version and property and nothing else:
-it does not establish that the file follows the format's schema or that a
-validator confirms it. file_passes checks a file of more than
+A file counts if `passes` holds for its text: it is a YAML list with an entry
+of the verdict's kind (a "violation_sequence" for false, an "invariant_set"
+or a "ghost_instrumentation" for true) whose format version the table accepts
+and which names the property. The check reads nothing else of the witness: it
+does not establish that the file follows the format's schema or that a
+validator confirms it. A GraphML file never counts. passing_witness picks the
+file of a run that counts. file_passes checks a file of more than
 IN_PROCESS_BYTES in a Python process of its own, for at most CHECK_SECONDS.
 
 load_table checks a witness table and raises WitnessTableError for one that
-conf/README.md says CoOpeRace refuses; table reads conf/witnesses.json once
-per process, and every function below that needs a format reads it from
-there.
+CoOpeRace refuses; table reads conf/witnesses.json once per process, and every
+function below that needs a format reads it from there.
 
 Imports PyYAML, which BenchExec's benchexec.model imports too; the
 competition image has it as python3-yaml."""
@@ -56,9 +50,7 @@ GHOST = "ghost_instrumentation"
 
 # The entry types a witness whose WitnessFormat has the entry_type of the key
 # may consist of. A correctness witness of format 2.1 and higher may hold
-# ghost_instrumentation beside, or instead of, its invariant_set: Goblint
-# svcomp27 with witness.yaml.entry-types ["ghost_instrumentation"] writes only
-# that entry, which WitnessLint 2.3 accepts as a correctness witness.
+# ghost_instrumentation beside, or instead of, its invariant_set.
 WITNESS_ENTRY_TYPES = {VIOLATION: (VIOLATION,), CORRECTNESS: (CORRECTNESS, GHOST)}
 
 # The first format version that has the entry type ghost_instrumentation: a
@@ -120,34 +112,30 @@ _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 # Witness files of more bytes than this are checked in a process of their own
 # (file_passes). CoOpeRace runs with a switch interval of 1000 s
 # (execution.guard_clone), so Python code that runs long in one thread holds
-# every other thread up: in the competition image, on one core, the check of
-# a 14 MB witness took 4 to 5 s with libyaml and a sleeping thread woke 5 s
-# late, and a 71 MB one took 33 s. Below this, the check takes about 0.25 s
-# with libyaml and 1.6 s with the Python loader; the witnesses of the
-# components are far smaller (at most 44 KB on 179 tasks).
+# every other thread up, and the check of a witness of 14 MB takes 4 to 5 s.
+# Below this size it takes about 0.25 s with libyaml and 1.6 s with the Python
+# loader. The witnesses of the components are far smaller, at most 44 KB.
 IN_PROCESS_BYTES = 1 << 20
 
 # Seconds the check in a process of its own may take at most; a file whose
-# check takes longer does not pass. The run's CPU-time budget (runCpuTimeBudget
-# of conf/svcomp27.json, 870 s) is 30 s below the competition's 900 s, and a
-# check still running when the budget is reached uses CPU time the run does
-# not have, so this is shorter: with libyaml it covers about 40 MB. Such
-# checks run one at a time (_APART_LOCK), and each may take no more than the
-# run's CPU-time budget has left, less CHECK_MARGIN_SECONDS (check_seconds),
-# so that once the budget is reached no check starts, and the run uses at
-# most CHECK_SECONDS of CPU time past it for checks.
+# check takes longer does not pass. With libyaml this covers about 40 MB. It is
+# less than the 30 s between the run's CPU-time budget (runCpuTimeBudget of
+# conf/svcomp27.json, 870 s) and the competition's 900 s, since a check still
+# running when the budget is reached uses CPU time beyond it. Such checks run
+# one at a time (_APART_LOCK), and each may take no more than the budget has
+# left, less CHECK_MARGIN_SECONDS (check_seconds), so that no check starts once
+# the budget is reached.
 CHECK_SECONDS = 20.0
 CHECK_MARGIN_SECONDS = 5.0
 
 # The address space in bytes the process of such a check may take at most,
 # and the share of the run's memory limit (processes.run_memory_limit) it may
 # take at most; a file whose check needs more does not pass. The check runs
-# outside every component's memory limit and inside the run's, which a
-# component may hold most of (90% in the confs of the first-verdict mode): so
-# a large witness does not end the whole run by its memory limit. In the
-# competition image (Python 3.14.4 with libyaml), 300 MB, the limit at the
-# pre-run's 3 GB, pass a witness of 3.1 MB and not one of 7.3 MB; 1 GiB, the
-# limit at the competition's 15 GB, pass 15.7 MB and not 31.5 MB.
+# outside every component's memory limit and inside the run's, most of which a
+# component may hold (90% in conf/svcomp27.json), so without this limit a large
+# witness could end the whole run. 1 GiB, the limit at the competition's 15 GB,
+# is enough for a witness of 15.7 MB and not for one of 31.5 MB; 300 MB, the
+# limit at 3 GB, for one of 3.1 MB and not for one of 7.3 MB.
 CHECK_MEMORY_BYTES = 1 << 30
 CHECK_MEMORY_SHARE = 0.1
 
@@ -219,16 +207,9 @@ def _format(value: dict, where: str, entry_type: str, highest: tuple[int, int], 
 
 def load_table(data: object) -> WitnessTable:
     """The WitnessTable of `data`, a witness table as read from JSON. Raises
-    WitnessTableError if `data` is not an object with exactly
-    TABLE_KEYS; if highestVersion or a minimumVersion is not a version
-    "major.minor"; if `properties` names a property that is not a key of
-    properties.FORMULAS or lacks one; if a property's object does not have
-    exactly the keys "true" and "false"; if a verdict's value is neither null
-    nor an object with "minimumVersion" and "required" (a boolean) and
-    optionally "subproperties"; if "subproperties" is given for another
-    property than valid-memsafety's false, or names another sub-property
-    than one of properties.SUBPROPERTY_FORMULAS, or gives one anything but
-    a "minimumVersion"; or if a minimumVersion is above highestVersion."""
+    WitnessTableError, with a message that names the place in the table, for
+    a table that CoOpeRace refuses; "What CoOpeRace refuses" in
+    conf/README.md summarizes the reasons."""
     table = _keys(data, TABLE_KEYS, TABLE_KEYS, "the witness table")
     highest = _table_version(table["highestVersion"], "highestVersion")
     properties = table["properties"]
@@ -343,16 +324,19 @@ def version_of(value: object) -> tuple[int, int] | None:
 def passes(text: str, property_name: str, verdict: str, subproperty: str | None = None) -> bool:
     """Whether `text`, the content of a witness file, counts as the witness
     of the verdict `verdict` on `property_name` (with `subproperty` as in
-    witness_format): False if witness_format has no format for it; else
-    `text` parses as YAML to a list of mappings; those whose entry_type is
-    one of WITNESS_ENTRY_TYPES of the format's entry_type are at least one
-    and have different entry types; they have one and the same
-    metadata.format_version (version_of), as WitnessLint requires of the
-    entries of a witness, and it is in the format's bounds; and the
-    metadata.task.specification of each is a string that names the formulas
-    of `specification` (properties.names_formulas); a ghost_instrumentation entry
-    needs version GHOST_SINCE or higher. GraphML text does not parse to a
-    list, so it never passes."""
+    witness_format). It does if
+
+    - witness_format has a format for the verdict;
+    - `text` parses as YAML to a list of mappings;
+    - at least one of them has an entry_type among WITNESS_ENTRY_TYPES of the
+      format's entry_type, and no two of those have the same;
+    - these entries have one and the same metadata.format_version
+      (version_of), as WitnessLint requires, and it is in the format's bounds,
+      and at least GHOST_SINCE if one of them is a ghost_instrumentation;
+    - the metadata.task.specification of each is a string that names the
+      formulas of `specification` (names_specification).
+
+    GraphML text does not parse to a list, so it never passes."""
     format_ = witness_format(property_name, verdict, subproperty)
     formulas = specification(property_name, verdict, subproperty)
     if format_ is None or formulas is None:
@@ -364,11 +348,9 @@ def names_specification(spec: str, formulas: tuple[str, ...]) -> bool:
     """Whether the metadata.task.specification `spec` of a witness names the
     formulas `formulas` of its verdict (properties.names_formulas), or, where
     those are the formula of one sub-property of valid-memsafety, all three
-    formulas of valid-memsafety. ULTIMATE GemCutter 24060016 writes the whole
-    property into its valid-memsafety violation witnesses. WitnessLint 2.4
-    accepts them, and in its pre-run 22 of its 26 valid-memsafety false
-    answers were confirmed (ULTIMATE Automizer, ESBMC, ConcurrentWitness2Test,
-    Witch)."""
+    formulas of valid-memsafety. ULTIMATE GemCutter writes the whole property
+    into its valid-memsafety violation witnesses, which WitnessLint accepts
+    and validators confirm."""
     if names_formulas(spec, formulas):
         return True
     return (len(formulas) == 1 and formulas[0] in SUBPROPERTY_FORMULAS.values()

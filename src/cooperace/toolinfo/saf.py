@@ -7,8 +7,8 @@
 
 
 # Copied unchanged (below this comment) by CoOpeRace from benchexec/tools/saf.py of
-# BenchExec 35b96ae5, the revision that SV-COMP 2027's bench-defs (9c9768d) pin, where it equals
-# BenchExec main 9e0fb753's; the bundled wheel (BenchExec 3.35) has no saf module.
+# BenchExec 35b96ae5, the revision that SV-COMP 2027's bench-defs pin; the bundled wheel
+# (BenchExec 3.35) has no saf module.
 import benchexec.tools.template
 from benchexec import result
 from benchexec.tools.sv_benchmarks_util import ILP32, LP64, get_data_model_from_task

@@ -6,14 +6,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Copied unchanged (below this comment, down to the CoOpeRace section at the end) by CoOpeRace
-# from benchexec/tools/dartagnan.py of BenchExec e7b7d4a4 (3.35-389), the revision that ran
-# Dartagnan 10.5281/zenodo.24134559 in the SV-COMP 2027 pre-run of 12 November 2026; BenchExec
-# main 00d0bf63 (12 November) has the same file. The bundled wheel (BenchExec 3.35) predates
-# two of its result rules: "Flag data-race", the line with which Dartagnan svcomp27 reports a
-# race, gives false(no-data-race), and "unknown function" gives ERROR. With 3.35's module both
-# ended as a plain "false". Since BenchExec 4be6e5d8 (10 November) cmdline also passes the
-# task's data model as --data-model=ILP32 or --data-model=LP64, which Dartagnan 24134559 reads
-# (it compiles with -m32 or -m64; without the option it compiles as LP64).
+# from benchexec/tools/dartagnan.py of BenchExec e7b7d4a4 (3.35-389), which is newer than the
+# bundled wheel (BenchExec 3.35). The line "Flag data-race", with which Dartagnan reports a race,
+# gives false(no-data-race) and "unknown function" gives ERROR, where 3.35's module gives a plain
+# "false" for both. cmdline passes the task's data model as --data-model=ILP32 or
+# --data-model=LP64, which 3.35's does not; without the option Dartagnan compiles as LP64.
 import benchexec.tools.template
 from benchexec import result
 from benchexec.tools.sv_benchmarks_util import (

@@ -7,21 +7,24 @@ in its container (execute_run), which is how CoOpeRace runs every component:
 stop() kills the container with every process in it, the component's
 directory is an overlay (container_dir_modes), and the memory, CPU-time and
 task limits are limits of the run's cgroup, for all its processes together.
+
+The container needs user namespaces and the limits cgroups v2, which a
+process has inside the container of runexec or benchexec, as in the
+competition; on Ubuntu 24.04, AppArmor refuses user namespaces to python3
+from a shell. container_works says whether the container can be made, and
+cli.run starts no component where it cannot. container_works and execute_run
+first call guard_clone, which keeps the start of a container from deadlocking
+CoOpeRace's process.
+
 execute_run gives RunExecutor no wall-time limit, so for a run with a
 CPU-time limit BenchExec sets one of that limit plus 30 s
 (_WALLTIME_LIMIT_DEFAULT_OVERHEAD), which ends the run with
 terminationreason "walltime"; a phase's wallTimeLimit longer than that never
 ends such a component.
 
-The container needs user namespaces and the limits cgroups v2, which a
-process has inside the container of runexec or benchexec, as in the
-competition; on Ubuntu 24.04, AppArmor refuses user namespaces to python3
-from a shell. container_works says whether the container can be made, and
-cli.run starts no component where it cannot. BenchExec logs to stderr
-through `logging`. components.py imports this module only when a component
-runs, since benchexec.runexecutor needs Linux. container_works and
-execute_run first call guard_clone, which keeps the start of a container from
-deadlocking CoOpeRace's process."""
+BenchExec logs to stderr through `logging`. components.py imports this module
+only in the functions that use it, since benchexec.runexecutor needs Linux.
+"""
 from __future__ import annotations
 
 import functools
@@ -75,25 +78,23 @@ _CLONE_LOCK = threading.Lock()
 
 def guard_clone() -> None:
     """Keeps the start of a BenchExec container from deadlocking CoOpeRace's
-    process, as it did in two test runs in the competition image (Python
-    3.14), which then ended by the wall-time limit without a verdict and
-    without one more line of output.
+    process. The deadlock can happen with Python 3.13 and later (the
+    competition image has 3.14), and the run then ends by its wall-time limit
+    without a verdict.
 
     RunExecutor makes the container with clone(), which
     benchexec.container.execute_in_namespace calls through ctypes between
     PyOS_BeforeFork() and PyOS_AfterFork_Parent(), with Python code in
     between (clone's errcheck). Since Python 3.13, PyOS_BeforeFork takes the
-    lock of the interpreter's list of threads until PyOS_AfterFork_Parent
-    releases it (Python 3.12 and earlier do not), and a thread that makes,
-    starts or ends a threading.Thread, or frees a finished one, waits for
-    that lock holding the GIL. So the process deadlocks if, in between, the
-    thread that clones gives the GIL to such a thread, because a thread has
-    waited for the GIL longer than the switch interval (5 ms by default;
-    more likely where the OS preempts the cloning thread, as on a busy
-    core), or if a garbage collection frees a finished Thread there, in the
-    thread that holds the lock. No thread of the process runs again, so
-    neither execute_run's hang guard nor a phase's wall-time limit ends
-    anything.
+    lock of the interpreter's list of threads, which PyOS_AfterFork_Parent
+    releases, and a thread that makes, starts or ends a threading.Thread, or
+    frees a finished one, waits for that lock while it holds the GIL. So the
+    process deadlocks if, in between, the thread that clones gives the GIL to
+    such a thread, because a thread has waited for the GIL longer than the
+    switch interval (5 ms by default), or if a garbage collection frees a
+    finished Thread there, in the thread that holds the lock. No thread of the
+    process runs again, so neither execute_run's hang guard nor a phase's
+    wall-time limit ends anything.
 
     This sets the process's switch interval to SWITCH_INTERVAL_SECONDS, for
     good, and replaces execute_in_namespace with one that makes one container
@@ -154,8 +155,8 @@ def container_dir_modes(tool_directory: str, writable_dirs: Sequence[str] = (),
     (`/home/cwd`, with the tasks in `/home/cwd/sv-benchmarks`), so hiding
     `/home` alone hides the task and the property file from every component.
     A task's directory, not only its file, is made visible, because a task
-    may include files beside it. A directory that already has a mode keeps
-    it."""
+    may include files beside it. If it is `/home`, `/run` or `/tmp` itself,
+    it is read-only and no longer hidden."""
     modes = {"/": DIR_READ_ONLY, "/run": DIR_HIDDEN, "/tmp": DIR_HIDDEN, "/home": DIR_HIDDEN}
     for path in input_files:
         directory = os.path.dirname(os.path.abspath(path))
@@ -248,11 +249,11 @@ class ExecutorRun:
         """Whether the component's process has ended: the executor has
         started it (started, now or at an earlier call), and no process it
         records is alive. RunExecutor records the process until it has
-        collected the run's result and cleaned up, so a process it records
-        counts as ended once it is gone. A process that RunExecutor records
-        for less than POLL_SECONDS may never be seen started; execute_run
-        then gives a run that does not return up after
-        START_TIMEOUT_SECONDS ("start timed out")."""
+        collected the run's result files, so a process it records counts as
+        ended once it is gone. A process that RunExecutor records for less
+        than POLL_SECONDS may never be seen started; if its run does not
+        return, execute_run gives it up after START_TIMEOUT_SECONDS ("start
+        timed out")."""
         with self.executor.SUB_PROCESS_PIDS_LOCK:
             pids = set(self.executor.SUB_PROCESS_PIDS)
         if pids:
@@ -287,35 +288,37 @@ def execute_run(command: list[str], cwd: str, environments: Mapping, group: Comp
     `group` was stopped first (_execute_once).
 
     The run's environment is what `environments` (a tool-info module's
-    environment()) makes of CoOpeRace's, with HOME and TMPDIR of its own;
-    its directory modes are `dir_modes`, its limits `memory` bytes,
-    `cpu_time` seconds and `tasks` tasks, the pids.max of its cgroup, which
-    counts every thread of every process of the run (None: none; `tasks` is
-    ignored where task_limit_supported is false). A process of the run that
-    would exceed `tasks` cannot fork or start a thread (EAGAIN); nothing is
-    killed. If BenchExec refuses the run with the task limit before the
-    component's process starts (RunExecutorError.refused: when RunExecutor
-    is made, as for a pids controller it cannot use, or for a pids.max it
-    cannot set, refuses_task_limit), the component runs once
-    more without the limit, after a line "CoOpeRace: ..." on stderr that
-    says why, as where the limit is not supported: one component without a
-    limit rather than every component without a verdict. Its output goes to
-    `log_file`, and the
+    environment()) makes of CoOpeRace's, with HOME and TMPDIR of its own; its
+    directory modes are `dir_modes`. Its output goes to `log_file`, and the
     files matching `result_files_patterns` under `cwd` are moved to
-    `output_dir`.
+    `output_dir`. Its limits are `memory` bytes, `cpu_time` seconds and
+    `tasks` tasks (None: none).
+
+    `tasks` is the pids.max of the run's cgroup, which counts every thread of
+    every process of the run. A process that would exceed it cannot fork or
+    start a thread (EAGAIN); nothing is killed. The run has no task limit
+    where task_limit_supported is false. If BenchExec refuses the run with the
+    limit before the component's process starts (RunExecutorError.refused),
+    the component runs once more without it, after a line "CoOpeRace: ..." on
+    stderr that says why: a component without the limit can still give a
+    verdict.
 
     The run executes in a daemon thread of its own, which this thread waits
     for, calling ExecutorRun.kill every POLL_SECONDS once a stop is
-    requested. It gives the run up, raising ComponentHang, if the executor has
-    not started the component's process START_TIMEOUT_SECONDS after this call
-    began, if the run is still alive STOP_GRACE_SECONDS after the stop was
-    first seen, or, without a stop, if the executor has not returned
-    END_GRACE_SECONDS after the process was first seen to have ended
-    (ExecutorRun.ended); a daemon thread then goes on calling
-    ExecutorRun.kill until the run's thread ends, so that a process that
-    starts late is still killed. An exception in this thread while it waits
-    (strategy.StopSignal) stops the run, waits for it at most
-    STOP_GRACE_SECONDS and is re-raised.
+    requested. It gives the run up, raising ComponentHang, if
+
+    - the executor has not started the component's process
+      START_TIMEOUT_SECONDS after this call began, or
+    - the run is still alive STOP_GRACE_SECONDS after the stop was first
+      seen, or
+    - there was no stop, and the executor has not returned END_GRACE_SECONDS
+      after the process was first seen to have ended (ExecutorRun.ended).
+
+    A daemon thread then goes on calling ExecutorRun.kill until the run's
+    thread ends, so that a process that starts late is still killed. An
+    exception in this thread while it waits (strategy.StopSignal) stops the
+    run, waits for it at most STOP_GRACE_SECONDS and is re-raised.
+
     Raises RunExecutorError if BenchExec could not start the run or refused
     it (also when RunExecutor is made). Calls guard_clone first: the hang
     guard cannot end a deadlock of the whole process."""

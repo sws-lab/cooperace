@@ -12,16 +12,18 @@
 #   cooperace-run --prop tests/properties/no-data-race.prp task.i
 #   cooperace-run --timelimit 60s --memlimit 4GB --cores 0-3 -- --prop p.prp task.i
 #
-# CoOpeRace runs each component in a BenchExec container of its own, which
-# it can make only inside the container of runexec or benchexec. The run gets
-# the competition's options: `/` read-only, /home hidden, this directory an
-# overlay, `pids.max=5000`, 900 s of CPU time and 15 GB of memory. The
-# working directory is an overlay too, so that the witness can be written
-# there, and the directory of each argument that names a file is readable,
-# so that a task under /home or /tmp can be read. runexec options before
-# `--` come after these, so that a limit given there replaces the
-# competition's. TMPDIR is /tmp, so that runexec's temporary directories are
-# not inside a directory it overlays.
+# CoOpeRace runs each component in a BenchExec container of its own. On a
+# machine that restricts user namespaces, a plain shell cannot make these
+# containers, but CoOpeRace can make them inside that of runexec
+# (docs/running.md, "How the components are run"). As in the competition, `/`
+# is read-only, /home is hidden, this directory is an overlay, and the limits
+# are 900 s of CPU time and 15 GB of memory. The run is also limited to 5000
+# processes and threads (`pids.max`). The working directory is an overlay too,
+# so that the witness can be written there, and the directory of each argument
+# that names a file is readable, so that a task under /home or /tmp can be
+# read. runexec options before `--` come after these, so that a limit given
+# there replaces the one above. TMPDIR is /tmp, so that runexec's temporary
+# directories are not inside a directory it overlays.
 #
 # CoOpeRace's output goes to stdout, runexec's report (CPU time, memory) to
 # stderr, and the witness files to the working directory, from which those of an
@@ -29,8 +31,9 @@
 # N ended it, and 1 if runexec did not run it.
 #
 # runexec is /usr/bin/runexec, from BenchExec's Debian package, if it exists:
-# on Ubuntu 24.04 AppArmor lets only that one make user namespaces. Otherwise
-# it is the runexec of the bundled lib/benchexec-*.whl, run by python3.
+# on Ubuntu 24.04 and later, AppArmor lets only that one make user namespaces.
+# Otherwise it is the runexec of the bundled lib/benchexec-*.whl, run by
+# python3.
 
 set -euo pipefail
 

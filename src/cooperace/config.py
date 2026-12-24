@@ -6,46 +6,19 @@
 property.
 
 A conf is a JSON object whose only key is "properties", which maps the name
-of a property (a key of properties.FORMULAS) to its strategy; conf/README.md
-describes the format. A property the conf gives no strategy for is not
-checked. A strategy is a JSON object with:
-
-- "phases", a list of phases, run in order. A phase is a list of component
-  names or an object {"tools": [...], "wallTimeLimit": seconds}. A component
-  listed in consecutive phases keeps running across their boundary;
-- "answers", a list of brackets ranked by trust, highest first. A bracket is
-  a list of entries "Name:true", "Name:false" or "Name" (both verdicts), in no
-  particular order;
-- "witnesses", a list of component names, the order in which a component is
-  asked for the witness of the verdict;
-- "cpuTimeLimits", optional: a component's name to a CPU-time limit in seconds;
-- "memoryLimits", optional: a component's name to a memory limit, a number of
-  bytes or a percentage of the run's memory limit ("70%");
-- "runCpuTimeBudget", optional: seconds of CPU time of the whole run (every
-  component together) after which every component still running is stopped
-  and the run ends with the answers it has;
-- "ignoreIfCalls", optional: an entry of "answers" ("Name:true", "Name:false"
-  or "Name") to a list of C function names; if the task's program calls one
-  of them, those entries are dropped before the strategy runs (guarded);
-- "vetoWindows", optional: an entry "Name:verdict" of "answers" to a list of
-  components that can veto it. Each has an entry for the other verdict in a
-  more trusted bracket, so the answer waits for it by the bracket rules, and
-  a CPU-time limit, which bounds the wait. If the run's CPU-time budget stops
-  one of them before it ended, the answer is not delivered (verdicts.Result);
-- "firstVerdict", optional: true for the first-verdict mode, in which
-  "answers" is one bracket, the accepted entries, and the first accepted
-  verdict a component gives is the result, with that component's own
-  witness file (verdicts.Verdicts). The mode has no "witnesses" and no
-  "vetoWindows". false, or no key, is the mode of brackets;
-- "witnessLint", optional, only with "firstVerdict": true: WitnessLint, as
-  the competition runs it, decides whether a witness the witness table
-  requires counts (witnesslint.py), instead of witnesses.passes, which
-  decides only where the linter fails technically.
+of a property (a key of properties.FORMULAS) to its strategy, a JSON object
+with the keys STRATEGY_KEYS. conf/README.md describes these keys and the
+first-verdict mode ("firstVerdict": true), in which the first accepted
+verdict is the result; conf/bracket-mode.md describes the bracket mode, in
+which the entries of "answers" are ranked by trust.
 
 load_strategies turns a conf into a map from property to Strategy, and load
-turns one strategy into a Strategy, refusing with ConfError whatever the
-README's "What CoOpeRace refuses" lists. The limits are kept as the conf gives
-them; components.py resolves a percentage when the component starts.
+turns one strategy into a Strategy. Both raise ConfError for a conf that
+CoOpeRace refuses ("What CoOpeRace refuses" in conf/README.md). The limits are
+kept as the conf gives them; components.py resolves a percentage when the
+component starts.
+guarded drops the entries that a strategy ignores for a task
+("ignoreIfCalls").
 """
 from __future__ import annotations
 
@@ -71,8 +44,9 @@ FIRST_VERDICT_REQUIRED_KEYS = ("phases", "answers")
 FIRST_VERDICT_REFUSED_KEYS = ("witnesses", "vetoWindows")
 PHASE_KEYS = ("tools", "wallTimeLimit")
 
-# The keys of the tree format, which load refuses with a message naming the
-# format of STRATEGY_KEYS.
+# Keys of the tree format, in which the confs of CoOpeRace's SV-COMP 2026
+# version are written. A conf with one of them is refused with a message that
+# names the format of STRATEGY_KEYS.
 TREE_KEYS = ("runType", "tools")
 
 # A memory limit given as a share of the run's memory limit, "70%" or "12.5%".
@@ -142,6 +116,7 @@ class Strategy:
     it (the conf's "vetoWindows"). `first_verdict` is the conf's
     "firstVerdict": then `answers` is one bracket, `witnesses` and
     `veto_windows` are empty, and the first accepted verdict decides.
+    `witness_lint` is the conf's "witnessLint" (Step.witness_lint).
 
     load guarantees that every component of `phases` has at least one Entry,
     that every Entry and every name in `witnesses` names a component of
@@ -333,8 +308,8 @@ def _refuse_memory_over_100(phases: tuple[Phase, ...], memory_limits: Mapping[st
 
 
 def _refuse_tree_format(conf: dict, what: str) -> None:
-    """Raises ConfError naming the format of STRATEGY_KEYS if `conf` (`what`:
-    "the conf" or "the strategy") has a key of the tree format."""
+    """Raises ConfError naming conf/README.md if `conf` (`what`: "the conf" or
+    "the strategy") has a key of the tree format."""
     for key in TREE_KEYS:
         if key in conf:
             raise ConfError(f"{what} has {key!r}, a key of the conf format of SV-COMP 2026, which CoOpeRace does "
@@ -346,33 +321,9 @@ def load(strategy: dict, known: Container[str]) -> Strategy:
     gives a conf's strategies), checked against `known`, the names of the
     components CoOpeRace can run.
 
-    Raises ConfError (a ValueError), with a message that names the phase, the
-    bracket, the component or the key, if `strategy` is not an object; has
-    "runType" or "tools" (the tree format); has a key that is not one of
-    STRATEGY_KEYS, or lacks one of REQUIRED_KEYS; has a phase that is neither
-    a list of names nor an object, a phase object with a key other than
-    "tools" and "wallTimeLimit" or without "tools", an empty phase, a name
-    twice in one phase, or a wallTimeLimit that is not a positive number;
-    names in a phase a component that is not in `known`; has a component in
-    two phases that are not consecutive; has an empty bracket, an entry that
-    is not "Name:true", "Name:false" or "Name", or one (component, verdict)
-    pair in two entries; has an entry naming a component of no phase, or a
-    component of a phase without an entry; has a name in "witnesses" twice or
-    without an entry; or has a key of "cpuTimeLimits" or "memoryLimits" that
-    is in no phase, or a value there that is not a positive number (or, in
-    "memoryLimits", a percentage above 0 and at most 100), a CPU-time limit
-    below 1 s, or a phase whose components' memory percentages add up to
-    more than 100; or has a
-    runCpuTimeBudget that is not a positive number; or has an
-    "ignoreIfCalls" that is not an object, a key there that is no entry of
-    answers, or a value that is not a non-empty list of C identifiers; or has
-    a "vetoWindows" that is not an object, a key there that is not one entry
-    "Name:true" or "Name:false" of answers, or a value that is not a
-    non-empty list of components each of which has an entry for the other
-    verdict in a bracket above that entry's and a CPU-time limit; or has a
-    "firstVerdict" that is not true or false, or is true and has more than
-    one bracket in "answers", or has "witnesses" or "vetoWindows"
-    (FIRST_VERDICT_REFUSED_KEYS)."""
+    Raises ConfError (a ValueError) for a strategy that CoOpeRace refuses,
+    with a message that names the phase, the bracket, the component or the
+    key. "What CoOpeRace refuses" in conf/README.md summarizes the reasons."""
     if not isinstance(strategy, dict):
         raise ConfError("the strategy must be a JSON object")
     _refuse_tree_format(strategy, "the strategy")
@@ -562,13 +513,10 @@ def load_strategies(conf: dict, known: Container[str]) -> dict[str, Strategy]:
     """The strategies of `conf`, by the name of their property, each loaded
     with load against `known`.
 
-    Raises ConfError if `conf` is not an object, has a key of the tree format,
-    has no "properties" or another key beside it, if the value of
-    "properties" is not an object, if that object has a key that is not a key
-    of properties.FORMULAS, and for any strategy that load refuses; the
-    message of the last names the property. Every strategy is checked, not
-    only the one a run uses, so that whether a conf is refused does not depend
-    on the task's property."""
+    Raises ConfError for a conf that CoOpeRace refuses ("What CoOpeRace
+    refuses" in conf/README.md); a message about a strategy names its
+    property. Every strategy is checked, not only the one a run uses, so that
+    whether a conf is refused does not depend on the task's property."""
     if not isinstance(conf, dict):
         raise ConfError("the conf must be a JSON object")
     _refuse_tree_format(conf, "the conf")
