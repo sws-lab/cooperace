@@ -1,11 +1,11 @@
-"""cands.py optimum with every candidate cap on a grid of GRID seconds.
+"""Runs cands.py with caps that are multiples of GRID seconds.
 
-    GRID=5 python -I gridopt.py optimum NAME --tools ... --decisions ... --table T --out DIR
+    GRID=5 python -I gridopt.py optimum --tools ... --decisions ... --table T --out DIR
 
-Replaces core._cap_of_ticks, through which every candidate cap passes (also caps_expressible and the fast
-engine): an answer time t becomes the least multiple of GRID that is >= max(15, ceil(t)), or uncapped at the
-budget. Between grid points a cap admits the same answers, so the least grid cap above each answer time is the
-complete candidate set: the fit stays exact over grid caps. The minimum cap is 15 rounded up to the grid."""
+Replaces core._cap_of_ticks, through which every candidate cap passes (also caps_expressible and the fast engine). The
+candidate cap of an answer at time t is the least multiple of GRID that is at least max(15, ceil(t)), or no cap near the
+budget. As with whole seconds, other multiples of GRID could add at most core.burn_bound to the optimum, by the argument
+in optimizer/PROOFS.md, "A candidate cap admits its answer"."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cands as K  # noqa: E402  (imports the optimizer's core)

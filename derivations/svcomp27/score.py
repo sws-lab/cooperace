@@ -1,6 +1,8 @@
-"""Scores optimum directories (fits.json) side by side and writes their build confs.
+"""Scores the schedules of one or more directories written by cands.py or gridopt.py and writes each as a conf.
 
-    python -I score.py TABLE OUTDIR OPTIMA_DIR..."""
+    python -I score.py TABLE OUTDIR DIR...
+
+The conf of DIR is OUTDIR/svcomp27-opt-<name of DIR>.json. README.md, "Expected result", explains the columns."""
 import json, os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

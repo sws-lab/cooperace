@@ -1,12 +1,12 @@
-"""The exact optimum of a tool set on a pre-run table, with its held-out score (see README.md).
+"""Computes the best schedules of a set of tools on a pre-run table, with the optimizer in ../../optimizer (README.md).
 
-    python -I cands.py optimum NAME --tools a,b,.. --decisions readmit|dec16 --table T --out DIR
+    python -I cands.py optimum --tools a,b,.. --decisions readmit|dec16 --table T --out DIR
 
-Model, objective and gate are those of the exact optimizer (optimizer/, imported, not copied): fvlib's first-verdict
-model, trust S, guards on, lint gate on (the witness table conf/witnesses.json of this checkout, or of the commit or
-directory given with --cooperace), robust objective = per property the minimum over slack 1.0, 1.3 and 1.3 with
-pessimistic memory. Scores are normalized C.Concurrency points. The optimum is fitted on the whole table, and again
-without each of the five provenance folds for the held-out score; score.py evaluates the result.
+Settings: trust S, guards on, lint gate on (with the witness table conf/witnesses.json of this checkout, or of the
+commit or directory given with --cooperace), and as objective per property the minimum over the models slack 1.0, slack
+1.3, and slack 1.3 with pessimistic memory. The schedules are computed on the whole table, and again without each of the
+five provenance folds, for the held-out score. All go to DIR/fits.json; score.py evaluates them. Scores are normalized
+C.Concurrency points.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from build import L, VNAME  # noqa: E402
 HERE = Path(__file__).resolve().parent
 ALL8 = ["goblint", "sv-sanitizers", "ikos-conc", "ugemcutter", "dartagnan", "deagle", "theta", "saf"]
 ALL = ALL8 + ["iekke"]
-# The task list: the freeze without the 53 cells of the tasks that three sv-benchmarks merge requests changed after it
+# The task list: the freeze without the 53 cells of the tasks that three sv-benchmarks merge requests change (README.md)
 FREEZE = HERE / "freeze-minus-open-mrs.tsv"
 DEC = {"dec16": HERE / "decisions-2026-11-16.json", "readmit": HERE / "decisions-readmit.json"}
 MODELS = Bd.parse_models("1.0,1.3,1.3p")
@@ -92,8 +92,8 @@ def masks(D):
 
 
 def build_conf(D, s):
-    """A schedule as a CoOpeRace build conf: the emitted conf with "witnessLint": true after "firstVerdict" in every
-    property, as conf/svcomp27.json has it."""
+    """The conf of the schedules s: D.emit's, with "witnessLint": true after "firstVerdict" in every property, as
+    conf/svcomp27.json has it."""
     props = {}
     for p in D.P:
         e = D.emit(p, s[p])
@@ -129,7 +129,7 @@ def optimum(table, tools, dec, out):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["optimum"]); ap.add_argument("name", nargs="?")
+    ap.add_argument("cmd", choices=["optimum"]); ap.add_argument("name", nargs="?", help="ignored")
     ap.add_argument("--table", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--tools", default=",".join(ALL8)); ap.add_argument("--decisions", default="readmit", choices=list(DEC))
     ap.add_argument("--freeze", help="task list (default: the table's manifest; for a pre-run table "
