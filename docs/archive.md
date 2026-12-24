@@ -1,127 +1,173 @@
 # The SV-COMP archive
 
-## SV-COMP Smoketests in Docker
+This document is for the maintainers of CoOpeRace who prepare its archive for SV-COMP. It describes two tasks:
+[building and checking the archive](#building-and-checking-the-archive), and
+[uploading it to Zenodo](#uploading-the-archive-to-zenodo). [`running.md`](running.md) says how to run CoOpeRace.
 
-1. Check the archive in the two environments in which fm-tools' CI checks it before it can be
-   registered (`ci/.gitlab-ci.yml` of fm-tools):
-   ```bash
-   make svcomp
-   ```
-   The archive runs the default conf, `conf/svcomp27.json`; `CONF_VARIANT=<name>` packs
-   `conf/svcomp27-<name>.json` in its place (`conf/README.md`). The conf must be a submission conf, in the
-   first-verdict mode in every property
-   ([`scripts/sv-comp/submission-conf.py`](../scripts/sv-comp/submission-conf.py)); the build refuses
-   a conf of the bracket mode unless `ALLOW_BRACKET_CONF=1`, which builds an archive for comparison whose
-   `VERSION` ends in `bracket-conf` and which must never be submitted.
-   [`scripts/sv-comp/fmtools-entry.py`](../scripts/sv-comp/fmtools-entry.py) reads from CoOpeRace's entry in
-   fm-tools, `data/cooperace.yml` on its main branch or `FMTOOLS_ENTRY=<path or URL>`, the version
-   that the SV-COMP 2027 participation names as `tool_version`, as the CI does, and that version's
-   `required_ubuntu_packages`; it fails if the version has `full_container_images`, for which the CI
-   checks no package. The archive is built with that version's name in its `VERSION`. Then two images
-   are built from [`scripts/sv-comp/Dockerfile`](../scripts/sv-comp/Dockerfile) and run as root with
-   `docker run --privileged`, which the CI's cgroup setup needs:
-   - **Check 1, `cooperace-smoketest`**, the CI job `smoke-test`: `ubuntu:26.04` by digest, the
-     packages of the job's `before_script`, the version's `required_ubuntu_packages` installed with
-     `apt install -y` as `fm-weck smoke-test --gitlab-ci-mode` installs them, and `./smoketest.sh` in the
-     unpacked archive. `./smoketest.sh` runs `./cooperace` directly: as root, BenchExec makes each
-     component's container without `runexec`.
-   - **Check 2, `cooperace-smoketest-competition`**, the competition image `user:2027` by digest, in which
-     nothing is installed: `dpkg --get-selections <package> | grep install` must succeed for each required
-     package, as the CI job `check-installed-required-packages-2027` requires; then `./smoketest.sh`
-     runs directly, and its task runs with `./cooperace` under `runexec` with the competition's options
-     (`--read-only-dir / --hidden-dir /home --overlay-dir <archive> --set-cgroup-value pids.max=5000`,
-     900 s, 15 GB), which must print the same verdict and a witness. That `runexec` is the bundled
-     wheel's, at `/usr/bin/runexec`, the path to which BenchExec's AppArmor profile grants user
-     namespaces on a host that restricts them.
+SV-COMP finds the archive of a verifier through its entry in
+[fm-tools](https://gitlab.com/sosy-lab/benchmarking/fm-tools), which for CoOpeRace is `data/cooperace.yml`. The entry
+lists the versions of CoOpeRace, each with the DOI of its archive and the Ubuntu packages that it needs. Before an
+archive can be registered there, the continuous integration (CI) of fm-tools checks it.
 
-   The CI's smoke test runs the archive of the version's DOI. Until that archive is uploaded, and
-   whenever the DOI's archive was built from another commit, the local `dist/cooperace.zip` stands in
-   for it; both checks print a line saying which archive they ran, with its `VERSION` and MD5 sum.
-   The output is streamed to your terminal, and `make` returns non-zero if a check fails.
-   `DOCKER_RUN_OPTIONS` passes further options to `docker run`, such as `--cpuset-cpus 8-11`.
+## What the archive contains
 
-   The archive is built from the commit `HEAD` (`scripts/svcomp-dist.sh`), which must have no uncommitted
-   changes to tracked files; `ALLOW_DIRTY=1` builds a development archive from the working tree instead,
-   and such an archive must never be submitted. The archive's file `VERSION` holds the version name and
-   `git describe --always --dirty`, and `./cooperace --version` prints them.
+`dist/cooperace.zip` contains one directory, `cooperace/`, with:
 
-2. To work in the CI image, start a shell in it and run the CI's steps by hand:
-   ```bash
-   docker run --rm -it --privileged --platform linux/amd64 cooperace-smoketest /bin/bash
-   ci-smoke-test
-   ```
-   `ci-smoke-test` sets up the cgroups and runs `./smoketest.sh` in `/opt/cooperace`; afterwards
-   `./cooperace` can be run there by hand. In the competition image, start the shell with
-   `--tmpfs /opt/cooperace:exec` and run `competition-check`.
+- the launcher `cooperace`, `src/`, `conf/`, `lib/`, `docs/`, the README, the licenses and notices, and the lock files
+  `tools.txt` and `tools-checkers.txt` with `tools-options.json`, all as committed;
+- the components of `tools.txt` and WitnessLint, under `tools/<name>/` ([`components.md`](components.md));
+- `smoketest.sh`, with the property file and the program that it uses, and the files for the self-test of WitnessLint;
+- `VERSION`, with the name of the version in fm-tools and the output of `git describe --always --dirty`, which
+  `./cooperace --version` prints.
 
-3. The entry's `required_ubuntu_packages` are computed by
-   [`scripts/sv-comp/required-packages.py`](../scripts/sv-comp/required-packages.py): the union of the
-   `required_ubuntu_packages` of every component of `tools.txt`, taken from the version of its fm-tools
-   entry whose DOI `tools.txt` names, and of
-   [`scripts/sv-comp/own-packages.txt`](../scripts/sv-comp/own-packages.txt), the packages the archive's
-   own code needs, each with the reason. It warns about a component version whose
-   `base_container_images` are not exactly `docker.io/ubuntu:26.04` or that has
-   `full_container_images`, and fails, naming the component, when an entry lists no version with the
-   DOI. It reads the entries at the commit of fm-tools that `scripts/download-tools.py`
-   reads, or with `--fm-tools-dir` from a checkout of fm-tools:
-   ```bash
-   python3 scripts/sv-comp/required-packages.py --fm-tools-dir <fm-tools> --why   # each package and who declares it
-   python3 scripts/sv-comp/required-packages.py --fm-tools-dir <fm-tools> --yaml  # the block for data/cooperace.yml
-   python3 scripts/sv-comp/required-packages.py --fm-tools-dir <fm-tools> --check <path or URL of data/cooperace.yml>
-   ```
-   For an archive built with `CONF_VARIANT`, whose `tools.txt` can add components of `tools-pool.txt`, pass that
-   lock file with `--tools dist/cooperace/tools.txt`.
-   `--check` compares the computed list with that of the version the SV-COMP 2027 participation names,
-   prints the missing and the extra packages and exits 1 if they differ. `make svcomp` does not run it.
+[`scripts/svcomp-dist.sh`](../scripts/svcomp-dist.sh) builds it from the commit `HEAD`. The same commit gives the same
+zip file.
 
-If you want to force a completely fresh run (no cached layers), clear BuildKit cache data before re-running:
-`docker builder prune --all --force`.
+## Building and checking the archive
 
-## Uploading the SV-COMP archive to Zenodo
+Before you start, [install the components](components.md#the-lock-files) and commit all changes to tracked files. The
+scripts need PyYAML for `python3`, and the checks need Docker. Then run:
 
-`scripts/sv-comp/upload-zenodo.py` uploads the archive as a new version of CoOpeRace's Zenodo record
-and, when asked, publishes it. It requires the Python `requests` package (`pip install requests`, or
-`uv run --no-project --with requests python scripts/sv-comp/upload-zenodo.py ...`). The upload takes
-two runs: the first makes the draft and uploads the archive, the second publishes the draft once you
-have checked it.
+```bash
+make svcomp
+```
 
-1. Build the archive (`make svcomp` produces `dist/cooperace.zip`). On Zenodo it is always the file
-   `cooperace.zip`, whatever the local file is called (`--upload-name` changes that), and the record
-   holds no other file: fm-tools accepts a record with exactly one.
-2. Export a Zenodo API token with the scopes `deposit:write` and `deposit:actions` (the second
-   creates new versions and publishes):
+This command
+
+1. reads from the fm-tools entry the version that takes part in SV-COMP 2027 (its `tool_version`) and the packages that
+   this version requires ([`scripts/sv-comp/fmtools-entry.py`](../scripts/sv-comp/fmtools-entry.py)). It refuses a
+   version with `full_container_images`, for which the CI checks no package;
+2. builds `dist/cooperace.zip`;
+3. makes the [two checks](#the-two-checks) of the archive in Docker.
+
+It fails if a step or a check fails.
+
+### Variants
+
+These variables change what is built and checked, for example `make svcomp CONF_VARIANT=<name>`:
+
+| Variable | Effect |
+|---|---|
+| `FMTOOLS_ENTRY=<path or URL>` | Reads this file instead of `data/cooperace.yml` on the main branch of fm-tools. |
+| `CONF_VARIANT=<name>` | Packs `conf/svcomp27-<name>.json` as the default conf, with the components of `tools-pool.txt` that it runs. The fm-tools entry must then list their packages too. |
+| `WITNESS_MODE=strict` | Packs the strict form of the [witness table](../conf/README.md#the-witness-table-confwitnessesjson). With the default conf, this has an effect only if WitnessLint fails. |
+| `ALLOW_BRACKET_CONF=1` | Accepts a conf of the bracket mode, to compare archives. Never submit such an archive. |
+| `ALLOW_DIRTY=1` | Builds from the working tree, with its uncommitted changes. Never submit such an archive. |
+| `DOCKER_RUN_OPTIONS=<options>` | Passes further options to `docker run`, such as `--cpuset-cpus 8-11`. |
+
+Without `ALLOW_BRACKET_CONF`, the conf in the archive must be a submission conf: every property in the first-verdict
+mode, and every component with a limit of its own
+([`scripts/sv-comp/submission-conf.py`](../scripts/sv-comp/submission-conf.py)). `VERSION` names the variant of an
+archive: `conf-<name>`, `witnesses-strict`, `bracket-conf` or `-dirty`.
+
+### The two checks
+
+The CI of fm-tools (`ci/.gitlab-ci.yml` there) checks an archive in two environments. `make svcomp` builds an image of
+each from [`scripts/sv-comp/Dockerfile`](../scripts/sv-comp/Dockerfile) and runs it as root with
+`docker run --privileged`, which the CI's setup of the cgroups needs:
+
+| | Check 1 | Check 2 |
+|---|---|---|
+| Image | `cooperace-smoketest`, made from `ubuntu:26.04` | `cooperace-smoketest-competition`, made from the competition image `user:2027` |
+| CI job | `smoke-test` | `check-installed-required-packages-2027` |
+| Packages | installs those of the CI job and the `required_ubuntu_packages` of the entry | installs none; each required package must be in the image |
+| Runs | `./smoketest.sh` | `./smoketest.sh`, then the self-test of WitnessLint, then the task of `smoketest.sh` under `runexec` |
+
+Both base images are pinned by their digest.
+
+`./smoketest.sh` runs `./cooperace` on one task and requires the right verdict and a witness. It needs no `runexec`,
+because BenchExec can make the containers of the components as root.
+
+In its self-test, the bundled WitnessLint must accept a valid witness and reject an invalid one.
+
+The last part of check 2 runs the task as the competition does, with `./cooperace` under `runexec`: `/` is read-only,
+`/home` is hidden, the directory of the archive is an overlay, and the run has 900 s of CPU time and 15 GB of memory. A
+limit of 5000 processes and threads is added ([`running.md`](running.md#calling-runexec-directly)). The run must give
+the same verdict and a witness, and CoOpeRace must have checked the witness with WitnessLint. This `runexec` is that of
+the bundled BenchExec wheel. It is installed as `/usr/bin/runexec`, the path to which BenchExec's AppArmor profile
+grants user namespaces on a host that restricts them.
+
+The CI downloads the archive by the DOI of the version. `make svcomp` checks the local `dist/cooperace.zip` in its
+place. Both checks print which archive they ran, with its `VERSION` and MD5 sum.
+
+Docker reuses the layers of earlier builds. For a completely fresh run, clear its build cache first with
+`docker builder prune --all --force`, which empties the build cache of the whole machine.
+
+### Working in the images
+
+After `make svcomp`, the steps of check 1 can be run by hand in a shell in its image:
+
+```bash
+docker run --rm -it --privileged --platform linux/amd64 cooperace-smoketest /bin/bash
+ci-smoke-test        # in the container: sets up the cgroups and runs ./smoketest.sh in /opt/cooperace
+```
+
+Afterwards, `./cooperace` can be run in `/opt/cooperace`. For check 2, start `cooperace-smoketest-competition` with the
+additional option `--tmpfs /opt/cooperace:exec` and run `competition-check`.
+
+### The required packages in the fm-tools entry
+
+[`scripts/sv-comp/required-packages.py`](../scripts/sv-comp/required-packages.py) computes the
+`required_ubuntu_packages` for CoOpeRace's entry. They are the packages that the components of `tools.txt` and
+WitnessLint declare in their own fm-tools entries, and those that CoOpeRace's own code needs, which
+[`scripts/sv-comp/own-packages.txt`](../scripts/sv-comp/own-packages.txt) lists with the reasons.
+
+```bash
+python3 scripts/sv-comp/required-packages.py --why             # each package and who declares it
+python3 scripts/sv-comp/required-packages.py --yaml            # the block for data/cooperace.yml
+python3 scripts/sv-comp/required-packages.py --check <entry>   # compares the list with that of an entry, a path or URL
+```
+
+`--check` prints the missing and the extra packages, and exits with status 1 if there are any. `make svcomp` does not
+run it.
+
+The script reads the entries at the commit of fm-tools that `scripts/download-tools.py` reads, or from a checkout given
+with `--fm-tools-dir`. It fails if an entry lists no version with the DOI in the lock file. It warns about a component
+whose version is not declared for the image `docker.io/ubuntu:26.04` alone, because the component may then need more
+than its packages. For an archive built with `CONF_VARIANT`, give the archive's lock file with
+`--tools dist/cooperace/tools.txt`.
+
+## Uploading the archive to Zenodo
+
+[`scripts/sv-comp/upload-zenodo.py`](../scripts/sv-comp/upload-zenodo.py) uploads the archive as a new version of
+CoOpeRace's Zenodo record. It takes two runs: the first makes a draft and uploads the archive, and the second publishes
+the draft after you have checked it. A published version cannot be withdrawn, so the script publishes only with
+`--publish`. It needs the Python package `requests`, which is in the extra `scripts` of
+[`pyproject.toml`](../pyproject.toml).
+
+1. Build and check the archive with `make svcomp`.
+2. Create an access token at Zenodo with the scopes `deposit:write` and `deposit:actions`, and export it. The second
+   scope allows the script to create new versions and to publish:
    ```bash
    export ZENODO_TOKEN="<your-token>"
    ```
-3. Make the draft of the next version and upload the archive to it; `<record-id>` is a published
-   version of the record:
+3. Make the draft and upload the archive to it. `<record-id>` is a published version of the record:
    ```bash
-   python scripts/sv-comp/upload-zenodo.py --record-id <record-id> --new-version --file dist/cooperace.zip
+   python3 scripts/sv-comp/upload-zenodo.py --record-id <record-id> --new-version --file dist/cooperace.zip
    ```
-   `--new-version` creates the draft (Zenodo's "New version") if the record has none. A draft made in
-   the Zenodo UI or by an earlier run is used instead, and a second one is never made. Zenodo copies
-   the previous version's files into the new draft; the script deletes them, and if the draft holds
-   any other file it lists it and stops before changing anything. An archive that the latest
-   published version already holds is refused. The draft's metadata is replaced by
-   `scripts/sv-comp/zenodo-metadata.json`, with its `version` set from the archive's
-   `cooperace/VERSION` (`--metadata FILE` to use another file, `--no-metadata` to leave it,
-   `--metadata-only` to set it and upload nothing). The archive is sent with one `PUT` to the
-   draft's `links.bucket` URL, streamed from disk, and the bytes sent are printed so you can keep an
-   eye on Zenodo's slow ingestion. Afterwards the MD5 Zenodo reports must be that of the local file
-   and the draft must hold that one file; otherwise the script exits 1, and the file in the draft
-   must be uploaded again before the record is published. The script prints the draft's record ID,
-   the DOI reserved for it, its page on Zenodo and the command of the next step.
-4. Check the draft on its page, then publish it with the command the first run printed, which names
-   the draft:
+   The script prints the record ID of the draft, the DOI reserved for it, its page on Zenodo, and the command for the
+   next step.
+4. Check the draft on its page, and publish it with the printed command:
    ```bash
-   python scripts/sv-comp/upload-zenodo.py --record-id <draft-id> --publish --file dist/cooperace.zip
+   python3 scripts/sv-comp/upload-zenodo.py --record-id <draft-id> --publish --file dist/cooperace.zip
    ```
-   This run finds the archive in the draft, sends nothing, leaves the draft's metadata as it is (so
-   changes made while checking it are kept), publishes the draft, checks that the published record
-   holds the one file and prints its DOI, `10.5281/zenodo.<draft-id>`. A published version cannot
-   be withdrawn, so the script publishes only with `--publish`. If the publish request fails without
-   a clear refusal from Zenodo, whether the draft was published is unknown: check its page before
-   running again, which refuses the archive if it was published.
+   The script checks that the published record holds the archive and prints its DOI, `10.5281/zenodo.<draft-id>`.
+   SV-COMP uses the archive once CoOpeRace's entry in fm-tools names this DOI.
 
-Pass `--sandbox` to do the same against `https://sandbox.zenodo.org`, with a token of the sandbox;
-its DOIs start with `10.5072`.
+To try the procedure first, pass `--sandbox`, which does the same at `https://sandbox.zenodo.org`. It needs a token of
+the sandbox, whose DOIs start with `10.5072`.
+
+### What the script does with the draft
+
+- **Choice of the draft.** If the record already has a draft, the script uses it. It never creates a second one.
+- **Files and metadata.** fm-tools accepts only a record with exactly one file. The script therefore deletes the files
+  that Zenodo copies from the previous version, and stops if the draft holds any other file. It replaces the metadata
+  with [`zenodo-metadata.json`](../scripts/sv-comp/zenodo-metadata.json) and takes the `version` from the archive's
+  `VERSION`.
+- **Running it again.** An archive that the draft already holds is not sent again, and the metadata is then left as it
+  is, so that changes made while checking the draft are kept. An archive that the latest published version holds is
+  refused.
+- **A failed request to publish.** If the request fails without a clear refusal from Zenodo, the draft may have been
+  published. Check its page before you run the script again.
+
+`--help` describes these steps in detail and lists the other options.
