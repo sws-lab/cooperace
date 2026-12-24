@@ -1,9 +1,10 @@
-"""Simulate a CoOpeRace conf on the per-task results of the SV-COMP 2027 pre-run.
+"""Simulate a CoOpeRace conf of the bracket mode on the per-task results of the SV-COMP 2027 pre-run.
 
     python simulate.py CONF.json PRERUN_DIR [--svb SV_BENCHMARKS] [--out per-task.tsv]
 
-CONF.json is a CoOpeRace conf in the format of conf/svcomp27.json (tool display names,
-phases, cpuTimeLimits, memoryLimits, runCpuTimeBudget, answers, witnesses, ignoreIfCalls).
+CONF.json is a CoOpeRace conf (conf/README.md). Its keys phases, cpuTimeLimits, memoryLimits, runCpuTimeBudget, answers,
+witnesses and ignoreIfCalls are read. The first-verdict mode, that of conf/svcomp27.json, is not modeled: a conf with
+"firstVerdict": true is simulated by the rules of the bracket mode, with a warning.
 PRERUN_DIR holds table/verified.parquet (one row per tool and task with the columns COLS); a parquet file also works.
 
 Model:
@@ -12,7 +13,7 @@ Model:
 * CPU time is the run's total over all processes; the k tools running in a phase consume it
   at equal rates (a tool's own CPU time advances by dt while the run's advances by k*dt).
   A tool answers iff its pre-run CPU time is within its cpuTimeLimits cap; else it ends at the cap.
-* Phases, brackets and stop rules 1-2 of conf/README.md are modelled exactly: a bracket decides
+* Phases, brackets and the stop rules 1-2 of conf/bracket-mode.md ("When a component is stopped"): a bracket decides
   once no tool with an entry in a higher bracket (rule 1) and no tool with the other verdict in
   the same bracket (rule 2) can still answer. A contradiction scores 0.
 * runCpuTimeBudget B (if below the run limit L = 900 s): at B every tool is stopped and the
@@ -26,9 +27,9 @@ Model:
   A required witness that no tool supplies prints `unknown` (0).
 * ignoreIfCalls: applied only with --svb (sv-benchmarks checkout; the task's input file is
   grepped with CoOpeRace's own call regex). Without --svb the guards are not applied (noted).
-* memoryLimits: not modelled unless --run-memory-gb X: then a tool whose pre-run peak memory
+* memoryLimits: not modeled unless --run-memory-gb X: then a tool whose pre-run peak memory
   exceeds its limit (percentage of X, or bytes) gives no answer (it is killed at its pre-run time).
-Not modelled: phase wallTimeLimit (tools waiting without CPU), JVM start-up and memory contention,
+Not modeled: phase wallTimeLimit (tools waiting without CPU), JVM start-up and memory contention,
 version differences between the bundled and the pre-run components, Goblint's
 exp.region-offsets=false inside CoOpeRace, witness format checks beyond missing/invalid.
 """
@@ -49,13 +50,13 @@ PROPS = {"no-data-race": "C.no-data-race.Concurrency", "unreach-call": "C.unreac
 DISPLAY2ID = {"Goblint": "goblint", "Deagle": "deagle", "Dartagnan": "dartagnan", "sv-sanitizers": "sv-sanitizers",
               "ULTIMATE Automizer": "uautomizer", "ULTIMATE GemCutter": "ugemcutter", "ULTIMATE Taipan": "utaipan",
               "nacpa": "nacpa", "CPAchecker": "cpachecker", "iekke": "iekke", "RacerF": "racerf", "IKOS-ConC": "ikos-conc",
-              # not CoOpeRace components (yet); for what-if confs
+              # Theta and SAF are components of CoOpeRace. The others are not; they are here to try confs with them.
               "Theta": "theta", "SymbolicTheta": "symbolictheta", "ESBMC-kind": "esbmc-kind", "ESBMC-incr": "esbmc-incr",
               "Bubaak": "bubaak", "Mopsa": "mopsa", "SAF": "saf", "Chyra": "chyra", "VeriPick": "veripick",
               "Symbiotic": "symbiotic", "Thorn": "thorn", "EmergenTheta": "emergentheta", "Moirae": "moirae"}
 ID2DISPLAY = {v: k for k, v in DISPLAY2ID.items()}
 BUNDLED = ["goblint", "sv-sanitizers", "ugemcutter", "dartagnan", "deagle", "ikos-conc"]
-# conf/witnesses.json (default mode): does a witness count for (property, verdict), is it required
+# conf/witnesses.json for (property, verdict): None: no witness counts; True: one is required; False: one is optional
 WITNESS = {("no-data-race", "true"): None, ("no-data-race", "false"): True,
            ("unreach-call", "true"): True, ("unreach-call", "false"): True,
            ("no-overflow", "true"): True, ("no-overflow", "false"): True,
