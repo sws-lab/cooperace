@@ -1,8 +1,7 @@
-"""The lemmas of the Lean development lean/FirstVerdict checked on the Python code by brute force on
-random small instances (PROOFS.md lists which test checks which lemma), the counterexamples transcribed, and a
-differential test of core.evaluate against the Lean definition (run only with LEAN_DIFF=1, see PROOFS.md).
-Run: python -m pytest -q -p no:cacheprovider \
-     optimizer/tests/test_lemmas.py"""
+"""The theorems of lean/FirstVerdict checked on the Python code: by brute force on random small instances, with an
+evaluator of its own, and on the counterexamples of the Lean files. The comment above each group of tests names the
+theorem. The last test compares core.evaluate with the Lean definition (only with LEAN_DIFF=1, see PROOFS.md).
+Run: python -m pytest -q -p no:cacheprovider optimizer/tests/test_lemmas.py"""
 import itertools
 import json
 import os
@@ -266,7 +265,7 @@ def test_cap_counterexample_transcribed():
 
 def test_candidate_cap_covers_its_answer():
     """candCap_cover: times are integer ticks (core.TICKS per second) and the candidate cap is the exact ceiling of
-    the tick time; the former ceil(e - 1e-9) broke it (candCapPy_not_cover)."""
+    the tick time; rounding with a tolerance, ceil(e - 1e-9), would break it (candCapPy_not_cover)."""
     for e in (100.0000000005, 100.00000001, 100.0, 99.99999999, 14.2, 868.00000001, 869.5):
         assert core.tick(core.caps_expressible(e)) >= core.tick(e)
         assert core.caps_expressible(e) in (15.0, core.B) or core.tick(core.caps_expressible(e) - 1) < core.tick(e)
@@ -287,7 +286,7 @@ def test_candidate_caps_float_edge_burn_bound():
     assert core.solve(inst).value + core.burn_bound(inst) >= 2
 
 
-# ------------------------------------------------------------------ cap_dominance against fastcore._keep
+# ------------------------------------------------------------------ cap_dominance against keep in fastcore._expand
 @pytest.mark.parametrize("seed", range(12))
 def test_fastcore_cap_dominance(seed):
     rng = np.random.default_rng(500 + seed)
@@ -400,7 +399,7 @@ def test_buggy_restriction_counterexample():
     allc = {i: [float(c) for c in range(0, 871)] for i in (0, 1)}
     assert opt(inst, [0], allc) == 0 and opt(inst, [0, 1], allc) == 1
     e = _ev(inst)
-    assert e.restrict("p", ["a", "z"]) == ("a", "z")                               # the fixed restriction keeps z
+    assert e.restrict("p", ["a", "z"]) == ("a", "z")                               # restrict keeps z
     assert e.value("p", ["a", "z"])["value"] == 1
 
 

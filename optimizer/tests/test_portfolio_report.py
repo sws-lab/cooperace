@@ -71,7 +71,7 @@ def test_report(tmp_path):
     assert T.optimal_at_n[0] == "1,2" and T.optimal_at_n[1] == "3"
     F = pd.read_csv(out / "near-freq-n3.tsv", sep="\t")
     assert dict(zip(F.tool, F.sets)) == dict(c=3, a=2, b=2, d=2)
-    # optimal 3-set b,c,d: loo, standalone ranks, best swap; one batch per analysed set
+    # optimal 3-set b,c,d: loo, standalone ranks, best swap; one batch per analyzed set
     M = pd.read_csv(out / "set-optimal-n3.tsv", sep="\t").set_index("member")
     assert M.loc["b", "without"] == 8.0 and M.loc["b", "loss"] == 8.0
     assert M.loc["b", "pool_rank"] == 2 and M.loc["d", "standalone"] == 3.0

@@ -1,9 +1,9 @@
 """Independent check of a portfolio search (portfolio.py), by plain enumeration with the exact inner optimizer.
 
-    python -I portfolio_check.py --table DIR [--freeze TSV | --count-also-excluded-tasks] (--pool POOL.tsv | --tools a,b,...) --n 1-2
+    python -I portfolio_check.py --table DIR (--pool POOL.tsv | --tools a,b,...) --n 1-2 --out DIR
         [--robust 1.0,1.3,1.3p] [--trust S|P] [--guards on|off] [--decisions FILE] [--time-limit-inner 1800]
-        [--jobs 4] [--cache FILE] [--compare curve.tsv] [--sample K [--sample-n 4-8] [--seed 0]] --out DIR
-    python -I portfolio_check.py --make-pool POOL.tsv --table DIR [--freeze TSV | --count-also-excluded-tasks]
+        [--jobs 4] [--cache FILE] [--compare curve.tsv] [--sample K [--sample-n 4-8] [--seed 0]] [--freeze TSV]
+    python -I portfolio_check.py --make-pool POOL.tsv --table DIR [--freeze TSV]
 
 V(S) = normalized sum over the four properties of V_p(S), the exact optimum (core.solve) of the first-verdict
 schedule of p using only the tools of S. Each fit is cached per (property, tools of S usable there) in --cache

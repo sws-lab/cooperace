@@ -1,15 +1,16 @@
 """Optimal n-tool portfolios for first-verdict confs: which n tools of a pool give the highest exact optimum.
 
-    python -I portfolio.py --table DIR [--freeze TSV | --count-also-excluded-tasks] --pool POOL.tsv --n 1-8 [--force-in a,b] [--force-out c]
-        [--fixed-set a,b,c] [--robust 1.0,1.3,1.3p] [--engine core|fast] [--jobs 8] [--cache DIR]
-        [--time-limit-inner S] [--time-limit-outer S] [--near 10] [--folds] --out DIR
+    python -I portfolio.py --table DIR --pool POOL.tsv --n 1-8 --out DIR [--force-in a,b] [--force-out c]
+        [--fixed-set a,b,c] [--robust 1.0,1.3,1.3p] [--engine core|fast|lean] [--jobs 8] [--cache DIR]
+        [--time-limit-inner S] [--time-limit-outer S] [--near 10] [--folds] ...
 
-V(S) = sum over the properties of V_p(S), V_p(S) the exact optimum of core.solve (robust objective: per property the
-minimum over the models) using only the tools of S; the tool set is shared by the properties, the schedules are not.
-Method: every n-set's per-task oracle (best positive accepted answer of any member
-that fits the budget in every model) bounds V from above; sets are evaluated exactly in decreasing order of that
-bound, tightened by the cached V_p bounds, until the bound falls below the incumbent minus --near. Each V_p is
-memoized on disk by the members core.solve can use in p (a row and an accepted verdict there).
+The value of a tool set S is V(S), the weighted sum over the properties of V_p(S), the exact optimum for property p with
+the tools of S only (robust objective: per property the minimum over the models). The properties share the tool set, but
+not the schedules.
+Method: the per-task oracle of S (the best positive score of an accepted answer of a member that fits the budget in the
+slowest model) bounds V(S) from above. The sets are evaluated exactly in decreasing order of this bound, tightened by
+the cached bounds of V_p, until it falls below the best value so far minus --near. With --cache, each V_p is kept on
+disk under the members of S that can be used in p (those with a row and an accepted verdict there).
 
 Module API: Evaluator(table, freeze=None, robust=..., engine=..., cache=..., jobs=...); ev.value(prop, tools),
 ev.total(tools), ev.total_many(sets); search(ev, n, ...).
@@ -204,7 +205,7 @@ def _init_worker(engine):
 def slowest_model(d, p="", models=()):
     """Index of a slowest model of a property: its times (in ticks) at least every other model's on every row and
     its answers a subset of theirs. The oracle bound of the outer search (an answer counts only if it fits in the
-    slowest model) is valid for the robust objective only then (PROOFS.md, finding 3)."""
+    slowest model) is valid for the robust objective only then (PROOFS.md, "What the code must keep", condition 3)."""
     M = len(d.A)
     Et = [core.ticks(np.asarray(e, float)) for e in d.E]
     for m in range(M):
@@ -677,7 +678,7 @@ def main(argv=None):
 
 
 def _memory():
-    """Peak memory: of the cgroup (the capped-run scope, all workers) where readable, and the largest process."""
+    """Peak memory: of the largest process, and of the cgroup, which includes all workers, where it can be read."""
     import resource
     out = dict(max_process_mb=round(max(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                                         resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss) / 1024))

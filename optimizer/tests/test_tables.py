@@ -53,8 +53,8 @@ def _additive_instance(seed=0, k=5, n=60):
 
 
 def test_prepared_subset_keeps_the_additive_model():
-    """fastcore.Prepared.instance carries el0/start cost/overrun: core.evaluate on it equals the core instance of
-    the subset (the fast engine of portfolio.py called core.evaluate on it and failed)."""
+    """fastcore.Prepared.instance carries el0/start cost/overrun: core.evaluate on it equals that on the core instance
+    of the subset (portfolio.py calls core.evaluate on it with the fast engine)."""
     inst = _additive_instance()
     P = fastcore.Prepared(inst)
     rng = np.random.default_rng(1)

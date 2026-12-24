@@ -1,5 +1,7 @@
-"""The CoOpeRace implementation files read by the optimizer: those of this checkout, or of a named commit of this
-repository (git archive into a cache keyed by the full commit). Standard library only."""
+"""The files of CoOpeRace that the optimizer reads: src/cooperace/components.py (display names, which the guards use)
+and conf/witnesses.json (the verdicts that need a witness, for the lint gate). They come from this checkout, from
+another directory, or from a commit of this repository, whose src/ and conf/ are extracted (git archive) into a cache
+directory named by the full commit id. Standard library only."""
 from __future__ import annotations
 
 import hashlib
@@ -8,14 +10,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-# The CoOpeRace implementation files the optimizer reads (src/cooperace/components.py: display names, which the
-# guards use; conf/witnesses.json: the WitnessLint gate; src/ also holds the loader the tests run), from this
-# checkout or from a named commit of this repository, cached in a temporary directory by the full commit id.
 IMPL_REPO = Path(__file__).resolve().parents[1]   # the repository
 IMPL_REV = "svcomp27"                   # the submitted version (a tag)
 IMPL_CACHE = Path(os.environ.get("COOPERACE_IMPL_CACHE") or Path(tempfile.gettempdir()) / "cooperace-impl-cache")
-COOPERACE = Path(os.environ.get("COOPERACE_SRC") or IMPL_REPO)   # --cooperace: a directory with src/ and conf/
-                                        # (default: this checkout) or a commit of IMPL_REPO, e.g. IMPL_REV
+# Default of --cooperace: a directory with src/ and conf/, or a commit of IMPL_REPO, e.g. IMPL_REV
+COOPERACE = Path(os.environ.get("COOPERACE_SRC") or IMPL_REPO)
+
 
 def _git(*a):
     return subprocess.run(["git", "-C", str(IMPL_REPO), *a], check=True, capture_output=True, text=True).stdout.strip()

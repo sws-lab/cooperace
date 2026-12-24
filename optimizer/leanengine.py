@@ -1,12 +1,14 @@
 """The Lean engine: core.solve's interface on the compiled Lean optimizer `fvopt`.
 
-The instance is exported to JSON (FORMAT.md) with core's integer times (core.TICKS per second, the instance's Et
-arrays, so both engines see the same integers), `fvopt solve` runs with a time limit, and its optimum, schedule
-and completeness come back as a FastResult. The Lean program computes the candidate caps itself (as
-core._cap_of_ticks) and evaluates in exact integer arithmetic; its theorems: lean/FirstVerdict/
-ExecProof/ and PROOFS.md, section "The Lean engine". With a time limit, fvopt's search checks the clock at every node
-and stops with its incumbent (not exhaustive; bound: the largest bound of a subtree left unexplored); a process that
-overruns the limit by 10 s is killed (then: the best seed, the root bound).
+The instance is exported to JSON (FORMAT.md) with core's integer times (the instance's Et arrays, core.TICKS per
+second), so both engines see the same integers. `fvopt solve` runs with a time limit, and its optimum, schedule and
+completeness come back as a FastResult. fvopt computes the candidate caps itself, as core._cap_of_ticks does; a function
+that replaces this one, as in derivations/svcomp27/gridopt.py, has no effect on it (FORMAT.md, "Instance"). It evaluates
+in exact integer arithmetic. Its proofs are in lean/FirstVerdict/ExecProof/; PROOFS.md, "The Lean engine", lists them.
+
+With a time limit, fvopt's search checks the clock at every node and stops with its best schedule so far (not
+exhaustive; bound: the largest bound of a subtree left unexplored). A process that overruns the limit by 10 s is killed;
+the result is then the best seed with the bound of the root.
 
 A drop-in engine module for callers of core/fastcore (Instance, solve, evaluate, value, wrong_count re-exported).
 nowrong=True solves the never-wrong objective (wrong rows penalized inside fvopt: `solveNW_correct`).
@@ -159,7 +161,7 @@ def solve(inst: Instance, seeds=(), time_limit=600.0, nowrong=False, ref=None, m
           stats=None):
     """core.solve / fastcore.solve on fvopt. engine: "bb" (verified branch and bound) or "ref" (enumeration).
     seeds: [(name, schedule)]; target, lower as in fastcore.solve. stats (dict): filled with wall, solve and read
-    seconds of the Lean process. dominance is ignored (the Lean engine has no cap dominance)."""
+    seconds of the Lean process. dominance is ignored: fvopt always uses cap dominance, except under a change limit."""
     if getattr(inst, "additive", False):
         raise NotImplementedError("additive time model (el0, start_cost, overrun) is implemented in core.py only")
     if max_changes is not None and (nowrong or engine != "bb"):

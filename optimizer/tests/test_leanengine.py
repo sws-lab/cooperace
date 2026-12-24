@@ -1,7 +1,6 @@
 """The Lean engine (leanengine.py, binary lean/.lake/build/bin/fvopt) against core: values per model of the
 evaluator, and the optimum, on random synthetic instances. Skipped when the binary is missing.
-Run: python -m pytest -q -p no:cacheprovider \\
-        optimizer/tests/test_leanengine.py
+Run: python -m pytest -q -p no:cacheprovider optimizer/tests/test_leanengine.py
 """
 import sys
 from pathlib import Path
@@ -122,7 +121,8 @@ def test_change_limit_equals_fastcore_synthetic(seed):
 
 
 def test_change_limit_transposition_counterexample():
-    """The instance where a set-keyed transposition table lost the optimum (test_core.test_tt_key_under_change_limit)."""
+    """The instance on which a transposition table keyed by the set of steps alone would lose the optimum
+    (test_core.test_tt_key_under_change_limit)."""
     from test_core import N, T
     for order in (("A", "B", "C"), ("B", "A", "C")):
         base = {"A": [5, 0, 0], "B": [0, 5, 0], "C": [0, 0, 20]}

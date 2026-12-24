@@ -1,6 +1,6 @@
-"""Inputs of the optimizer: the data layer and the time model of fvlib.py (imported, not copied),
-turned into core.Instance objects per property. Also what a table is (its manifest: phase, limits, exclusion), the
-task list that goes with it, the time model that fits its phase, and the identity record of every output."""
+"""Makes the search problems, one core.Instance per property, from a table, a task list, the decisions and the time
+models (class Data; the matrices and the times come from fvlib.py). Also reads what a table records about itself
+(table_info), checks that table, task list and time models go together, and makes the provenance record of an output."""
 from __future__ import annotations
 
 import datetime
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fvlib as L  # noqa: E402  (also puts simulator/ on the path)
 from data import FALSE, NONE, TRUE, VNAME  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # fvlib put simulator/ first; its modules must not shadow ours
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
 
 
@@ -33,13 +33,15 @@ def private_path(var, name):
     return Path(v) if v else Path(f"unset-{var}") / name
 
 
-FREEZE_FULL = Path(os.environ.get("COOPERACE_FREEZE_FULL") or DERIVE / "freeze-tasks.tsv")    # the whole freeze, 3,152 cells
-FREEZE_REDUCED = Path(os.environ.get("COOPERACE_FREEZE_REDUCED") or DERIVE / "freeze-minus-open-mrs.tsv")   # without 53 cells
-FREEZE = FREEZE_REDUCED   # default for a pre-run table: without the 53 cells of the tasks that sv-benchmarks !1847, !1855 and !1865 changed
+# The task lists of the pre-run: the whole freeze (3,152 cells), and the freeze without the 53 cells of the tasks that
+# the sv-benchmarks merge requests !1847, !1855 and !1865 changed. The second is the default for a pre-run table.
+FREEZE_FULL = Path(os.environ.get("COOPERACE_FREEZE_FULL") or DERIVE / "freeze-tasks.tsv")
+FREEZE_REDUCED = Path(os.environ.get("COOPERACE_FREEZE_REDUCED") or DERIVE / "freeze-minus-open-mrs.tsv")
+FREEZE = FREEZE_REDUCED
 PRERUN_LISTS = (FREEZE_FULL, FREEZE_REDUCED)
 # The program that exports the result tables, which is not part of this repository, records in their Parquet metadata
 # what a table is, under keys with this prefix: its manifest, or its phase, limits and root, and in "exclusion" whether
-# the excluded cells were left out (README.md, "Inputs").
+# the excluded cells were left out (README.md, "Tables").
 KEY_PREFIX = b"minisv_ledger_"
 EXCLUSION_KEY = KEY_PREFIX + b"exclusion"
 SVB = private_path("COOPERACE_SVB", "sv-benchmarks")
@@ -59,7 +61,8 @@ ADD_FINAL = L.Additive(c0=10.0, overrun=L.OVERRUN_FINAL, label="final: cpu + 10 
 @dataclass
 class TableInfo:
     path: str
-    kind: str                     # "manifest", "metadata" (phase keys, no manifest) or "old" (pre-run, before both)
+    kind: str                     # where the phase is recorded: "manifest", "metadata" (Parquet keys) or "columns" (of
+                                  # the rows); "old": nowhere, the table is read as a pre-run table
     phase: str                    # "final", "pre-run", ...
     limits: str
     exclusion_mode: str           # "left out", "counted" or "unknown"

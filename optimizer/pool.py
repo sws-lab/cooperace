@@ -1,12 +1,15 @@
-"""Pool of candidate components for portfolio.py, as data: one row per tool of a table export.
+"""Writes the pool of candidate components for portfolio.py, a TSV file with one row per tool of a table.
 
-    python -I pool.py --table DIR [--freeze TSV | --count-also-excluded-tasks] [--fm-tools DIR] [--stale-before 2026-11-01] --out POOL.tsv
+    python -I pool.py --table DIR --out POOL.tsv [--fm-tools DIR] [--stale-before 2026-11-01] [--freeze TSV]
 
-Columns: tool, include (yes/no), reason, lineage, complete, run_date. Rule: a tool is excluded only as a
-meta-verifier, i.e. when its fm-tools entry carries the label meta_tool in a competition participation, and CoOpeRace
-itself. Incomplete runs (cells of the task list without a row) and runs older than --stale-before stay included and
-are flagged: portfolio.py runs a missing row to its cap without an answer (so such a tool is never overvalued), and an
-old run's validator confirmations come from older validator versions. Lineage (shared code base) is informative only.
+Columns: tool, include (yes/no), reason, lineage, complete, run_date. Only meta-verifiers, whose fm-tools entry has the
+label meta_tool, and CoOpeRace itself are not included. All other tools are, and `reason` can say about them:
+- incomplete: cells of the task list have no row. portfolio.py --allow-partial runs such a tool to its cap without an
+  answer there.
+- enters only some properties: the tool has no row at all in a property.
+- stale run: the run is older than --stale-before, so older versions of the validators confirmed its witnesses.
+- no fm-tools entry: it is not known whether the tool is a meta-verifier.
+`lineage` names the code base that a tool shares with others; it is for information only.
 """
 from __future__ import annotations
 

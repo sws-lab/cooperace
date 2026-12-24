@@ -1,13 +1,10 @@
-"""Exact first-verdict conf for CoOpeRace from a table of pre-run results (see README.md).
+"""Computes a first-verdict conf for CoOpeRace from a table of results: per property the schedule with the highest
+score, by an exact search. README.md explains the model and the inputs.
 
-    python -I optimize.py --table DIR --out DIR [--tools ...] [--slack 1.3] [--pessimistic-memory]
-        [--robust 1.0,1.3,1.3p] [--trust S|P] [--guards on|off] [--lint-gate on|off] [--decisions FILE]
-        [--objective score|never-wrong] [--seed CONF] [--near CONF --max-changes K] [--folds]
-        [--time-limit 600] [--min-cap 15] [--tie-caps low|high] [--props p,...] [--name id=Display]
-        [--cooperace WORKTREE] [--freeze TSV | --count-also-excluded-tasks] [--svb DIR] [--provenance TSV] [--allow-partial] [--engine core|fast|lean]
+    python -I optimize.py --table DIR --out DIR [--tools a,b,...] [--robust 1.0,1.3,1.3p] [--engine core|fast|lean] ...
 
-Writes conf.json, conf.oldformat.json (the same schedule in the bracket mode), per-task.tsv, justify.tsv and
-summary.json, which has per property the certificate: optimum, proven upper bound, whether the search was exhaustive.
+Writes conf.json, conf.oldformat.json (the same schedules in the bracket mode), per-task.tsv, justify.tsv and
+summary.json, which has per property the certificate: score, proven upper bound, whether the search was exhaustive.
 """
 from __future__ import annotations
 

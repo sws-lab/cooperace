@@ -142,7 +142,8 @@ def test_engines_same_curve(seed, engines):
 
 
 def test_each_problem_has_its_own_prepared_data(monkeypatch):
-    # The id of a problem that was freed can become that of a later one: here every id is the same
+    # Python can give a later problem the id of a freed one, so prepared data must not be looked up by id. Here every id
+    # is the same.
     monkeypatch.setattr(PF, "id", lambda _: 0, raising=False)
     for seed in range(4):
         P = random_problem(seed, k=7)

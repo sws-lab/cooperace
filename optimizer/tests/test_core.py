@@ -101,7 +101,7 @@ def test_never_wrong_and_change_limit(seed):
 def test_tt_key_under_change_limit(order):
     """A, B, C each decide one task (at 5, 5, 20 s; 2 points); ref [A, B, C with cap 10], one change allowed. The
     optimum (6) is A, B, C with cap 20 (one cap change); B, A, ... costs a move, so only C at cap 10 (not a candidate)
-    or no C follows it. A table keyed by the set alone cut A, B after B, A had been reached with the same score."""
+    or no C follows it. A table keyed by the set alone would cut A, B once B, A is reached with the same score."""
     import fastcore as fc
     base = {"A": [5, 0, 0], "B": [0, 5, 0], "C": [0, 0, 20]}
     E = np.array([base[t] for t in order], float)

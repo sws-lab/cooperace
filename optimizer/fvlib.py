@@ -1,16 +1,16 @@
-"""First-verdict conf derivation for CoOpeRace: data, model, search, output. The optimizer (build.py) imports it for
-the data layer, the time model and the conf output.
+"""The first-verdict model of the optimizer: the matrices of a table with the guards applied, the time models, an
+evaluator, and the conversion between schedules and confs. build.py makes the search problems from it.
 
-Model: per property, a sequence of tools, each with a CPU cap (one tool per
-phase), and one set of accepted entries tool:verdict. The first accepted definite verdict ends the run and is
-delivered with the deciding tool's own witness. A verdict that is not accepted ends that tool and the schedule
-goes on. A cap or the budget (870 s) gives nothing. Score of a delivered verdict = the deciding tool's own
-pre-run row: points only if the validators confirmed that tool's own witness, the penalty if the verdict is
-wrong. With the lint gate, a verdict whose witness is required (conf/witnesses.json) and that WitnessLint
-rejected (validated-concurrency.parquet) is not accepted.
+Model: a schedule of a property is a sequence of tools, each with a CPU cap (one tool per phase) and the set of its
+verdicts that are accepted. The first accepted verdict ends the run and is delivered with the deciding tool's own
+witness. A verdict that is not accepted ends that tool, and the schedule goes on. A tool stopped by its cap or by the
+budget (870 s) gives no verdict. The score of a delivered verdict is that of the deciding tool's own row in the table:
+points only if the validators confirmed its witness or none is needed, the penalty if the verdict is wrong. With the
+lint gate, a verdict that needs a witness (conf/witnesses.json) is not accepted if WitnessLint rejected the witness
+(validated-concurrency.parquet).
 
-Time of a row = 1 s + slack x pre-run CPU time (option: the additive model `Additive`). A row without data (with --allow-partial) and, in the
-pessimistic memory model, an out-of-memory row run to the cap without an answer.
+Time of a row: 1 s + slack x its CPU time, or the additive model (`Additive`). A row without data (--allow-partial) and,
+with pessimistic memory, an out-of-memory row run to the cap without an answer.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ V = {"true": TRUE, "false": FALSE}
 
 # ------------------------------------------------------------------ inputs
 def registry_names(cooperace: Path, extra: dict) -> dict:
-    """fm-tools id -> display name, from src/cooperace/components.py of the worktree, plus --name id=Display."""
+    """fm-tools id -> display name, from src/cooperace/components.py in `cooperace`, plus --name id=Display."""
     src = (Path(cooperace) / "src/cooperace/components.py").read_text()
     names = {i: n for n, i in re.findall(r'ComponentSpec\(\s*"([^"]+)",\s*"[^"]+",\s*"([^"]+)"', src)}
     names.update(extra)
@@ -138,11 +138,11 @@ def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) 
 # ------------------------------------------------------------------ model
 class Additive:
     """Optional additive time model (measured on the SV-COMP 2027 final run), in place of 1 s + slack x cpu.
-    A component's time is its own pre-run CPU (factor 1, no per-component second). The run pays c0 at its start
-    (CoOpeRace's own CPU), a component stopped at its cap costs cap + overrun[tool], and the ULTIMATE version probe
-    costs `probe` at the start (probe_at="start", the submitted version; then c0 should already contain it) or when
-    `probe_tool` starts (probe_at="gemcutter", a version that builds GemCutter's command lazily). Caps are compared
-    with the component's own CPU; c0, overruns and the probe count only against the budget B."""
+    A component's time is the CPU time of its row as it is. The run pays c0 at its start (CoOpeRace's own CPU time), and
+    a component stopped at its cap costs cap + overrun[tool]. CoOpeRace also asks ULTIMATE GemCutter for its version
+    (components.ComponentRunner.probe_versions). This costs `probe`, at the start of the run (probe_at="start", as in
+    the submitted version; `probe` stays 0 if c0 contains it) or when `probe_tool` starts (probe_at="gemcutter").
+    Caps are compared with the component's own CPU time; c0, overruns and the probe count only against the budget B."""
 
     def __init__(self, c0=10.0, overrun=None, probe=0.0, probe_at="start", probe_tool="ugemcutter",
                  overrun_default=0.6, label=None):
@@ -158,7 +158,7 @@ class Additive:
         return self.overrun.get(tool, self.overrun_default)
 
     def at_start_of(self, tool):
-        """Cost paid when `tool` starts (the lazy probe)."""
+        """Cost paid when `tool` starts (the version probe, with probe_at="gemcutter")."""
         return self.probe if (self.probe_at == "gemcutter" and tool == self.probe_tool) else 0.0
 
     def label(self):
@@ -332,8 +332,8 @@ def set_cap(conf, prop, name, cap):
 
 
 def old_format(conf):
-    """The first-verdict conf in the bracket mode: one bracket per tool in run order, no witness from another tool.
-    simulate.py on it gives the first-verdict model's numbers when no gate is used."""
+    """The first-verdict conf in the bracket mode, for simulate.py: one bracket per tool in run order, no witness from
+    another tool. simulate.py has no lint gate and takes the CPU times as they are, without the 1 s and the slack."""
     c = json.loads(json.dumps(conf))
     for st in c["properties"].values():
         ents = st["answers"][0]; st.pop("firstVerdict"); st.pop("witnessLint", None)

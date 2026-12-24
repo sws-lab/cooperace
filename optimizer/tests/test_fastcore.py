@@ -1,7 +1,6 @@
 """fastcore against core: the same optimum, per-model values of a schedule of that optimum, certificate and valid
 bounds, on synthetic instances (generators of test_core.py).
-Run: python -m pytest -q -p no:cacheprovider
-optimizer/tests/test_fastcore.py (about 8 minutes)."""
+Run: python -m pytest -q -p no:cacheprovider optimizer/tests/test_fastcore.py"""
 import sys
 from pathlib import Path
 
