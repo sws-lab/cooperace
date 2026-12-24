@@ -221,8 +221,8 @@ def test_a_conf_that_does_not_exist_or_is_not_json_is_refused(run_main, no_run, 
      "in the strategy for no-data-race: component 'Goblnt' in phases is not a component"),
     (data_race_conf({**GOBLINT, "answers": [["Goblint:True"]]}), "has the entry 'Goblint:True'"),
     ({"runType": "sequential", "tools": [{"Goblint": "all"}]},
-     "the conf has 'runType', a key of the tree format, which CoOpeRace does not read; "
-     "a strategy has 'phases', 'answers' and 'witnesses'"),
+     "the conf has 'runType', a key of the conf format of SV-COMP 2026, which CoOpeRace does not read; "
+     "conf/README.md describes the format"),
     (GOBLINT, "the conf has no 'properties'"),
     (data_race_conf({**GOBLINT, "cpuTimeLimits": {"Deagle": 5}}), "cpuTimeLimits has a limit for 'Deagle'"),
     (data_race_conf({**GOBLINT, "memoryLimits": {"Dartagnan": "70%"}}), "memoryLimits has a limit for 'Dartagnan'"),
@@ -463,7 +463,7 @@ def test_where_benchexec_cannot_make_its_container_nothing_starts_and_the_error_
 
     (problem,) = refusal.value.problems
     assert problem.startswith("BenchExec cannot run a component in its container here ")
-    assert "runexec" in problem and str(ROOT / "README.md") in problem
+    assert "runexec" in problem and str(ROOT / "docs" / "running.md") in problem
     assert not marker.exists()
     assert runner.work_dir is None
 

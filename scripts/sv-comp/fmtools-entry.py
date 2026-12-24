@@ -68,7 +68,7 @@ def checked_version(entry: dict, year: int) -> dict:
     if version.get("full_container_images"):
         raise ValueError(
             f"version {named[0]!r} has full_container_images, so fm-tools' CI checks none of its "
-            "required_ubuntu_packages and runs its smoke test in that image; give the participation a "
+            "required_ubuntu_packages; give the participation a "
             "version without full_container_images")
     return version
 

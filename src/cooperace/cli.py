@@ -133,16 +133,17 @@ def version_string(root: Path) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description='Runs the components of a conf on a C program and prints one verdict.')
 
     parser.add_argument('--arch', required=False, choices=DATA_MODELS,
                         help='data model of the task (default: ILP32, as for SV-COMP tasks without a data_model)')
     parser.add_argument('--prop', required=True,
                         help='property file; its property must have a strategy in the conf')
     parser.add_argument('--conf', required=False,
-                        help=f'conf file (default: {DEFAULT_CONF} of the tool directory)')
+                        help=f"conf file (default: {DEFAULT_CONF} in CoOpeRace's directory)")
     parser.add_argument('--version', action='version', version='CoOpeRace ' + version_string(Path(TOOL_DIR)))
-    parser.add_argument('filepath')
+    parser.add_argument('filepath', help='the C program to check')
 
     args = parser.parse_args()
 

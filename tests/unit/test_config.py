@@ -372,16 +372,16 @@ def test_a_phase_object_with_another_key_is_refused(known, phase):
     ({**GOBLINT, "runType": "parallel"}, "runType"),
 ], ids=["tree", "tools-only", "mixed"])
 def test_a_strategy_in_the_tree_format_is_refused_with_a_message_naming_the_new_format(known, strategy, key):
-    refuses(strategy, known, f"the strategy has '{key}', a key of the tree format, which CoOpeRace does not read; "
-                             "a strategy has 'phases', 'answers' and 'witnesses'")
+    refuses(strategy, known, f"the strategy has '{key}', a key of the conf format of SV-COMP 2026, which CoOpeRace "
+                             "does not read; conf/README.md describes the format")
 
 
 def test_a_conf_in_the_tree_format_is_refused_with_a_message_naming_the_new_format(known):
     conf = {"runType": "sequential", "tools": [{"Goblint": "true"}, [{"Dartagnan": "all"}]]}
 
     with pytest.raises(config.ConfError, match=re.escape(
-            "the conf has 'runType', a key of the tree format, which CoOpeRace does not read; "
-            "a strategy has 'phases', 'answers' and 'witnesses', as conf/README.md says")):
+            "the conf has 'runType', a key of the conf format of SV-COMP 2026, which CoOpeRace does not read; "
+            "conf/README.md describes the format")):
         config.load_strategies(conf, known)
 
 
@@ -389,7 +389,7 @@ def test_a_tree_strategy_inside_properties_is_refused_naming_the_property_and_th
     conf = {"properties": {"no-data-race": {"runType": "sequential", "tools": [{"Goblint": "all"}]}}}
 
     with pytest.raises(config.ConfError, match=re.escape(
-            "in the strategy for no-data-race: the strategy has 'runType', a key of the tree format")):
+            "in the strategy for no-data-race: the strategy has 'runType', a key of the conf format of SV-COMP 2026")):
         config.load_strategies(conf, known)
 
 

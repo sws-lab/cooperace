@@ -337,8 +337,8 @@ def _refuse_tree_format(conf: dict, what: str) -> None:
     "the conf" or "the strategy") has a key of the tree format."""
     for key in TREE_KEYS:
         if key in conf:
-            raise ConfError(f"{what} has {key!r}, a key of the tree format, which CoOpeRace does not read; "
-                            "a strategy has 'phases', 'answers' and 'witnesses', as conf/README.md says")
+            raise ConfError(f"{what} has {key!r}, a key of the conf format of SV-COMP 2026, which CoOpeRace does "
+                            "not read; conf/README.md describes the format")
 
 
 def load(strategy: dict, known: Container[str]) -> Strategy:
@@ -391,7 +391,7 @@ def load(strategy: dict, known: Container[str]) -> Strategy:
         raise ConfError(f"witnessLint is {witness_lint!r}, expected true or false")
     if witness_lint and not first_verdict:
         raise ConfError("the strategy has witnessLint true without firstVerdict true; "
-                        "WitnessLint gates witnesses only in the first-verdict mode")
+                        "WitnessLint checks witnesses only in the first-verdict mode")
     if first_verdict:
         for key in FIRST_VERDICT_REFUSED_KEYS:
             if key in strategy:

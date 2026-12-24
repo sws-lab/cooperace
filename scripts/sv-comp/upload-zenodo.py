@@ -636,7 +636,7 @@ def archive_version(archive_path: Path) -> str | None:
 
 def publish_command(draft_id: int, args: argparse.Namespace) -> str:
     """The command that publishes the draft, as the second of the two runs."""
-    command = ["python", sys.argv[0], "--record-id", str(draft_id), "--publish", "--file", str(args.file)]
+    command = ["python3", sys.argv[0], "--record-id", str(draft_id), "--publish", "--file", str(args.file)]
     if args.upload_name != UPLOAD_NAME:
         command += ["--upload-name", args.upload_name]
     if args.sandbox:

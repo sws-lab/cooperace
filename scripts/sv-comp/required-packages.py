@@ -182,7 +182,7 @@ def main() -> int:
         "--unlisted",
         type=Path,
         default=download_tools.UNLISTED_FILE,
-        help="the exceptions for DOIs fm-tools main no longer lists (default: %(default)s)",
+        help="the exceptions for DOIs that the fm-tools entries do not list (default: %(default)s)",
     )
     parser.add_argument("--own", type=Path, default=OWN_FILE, help="the archive's own packages (default: %(default)s)")
     output = parser.add_mutually_exclusive_group()

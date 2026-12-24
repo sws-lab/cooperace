@@ -256,7 +256,7 @@ def test_the_work_directory_is_removed_and_no_component_is_left(
 def test_a_conf_in_the_tree_format_is_refused_before_anything_runs(make_runner, capsys):
     run = Run(make_runner(), {"runType": "interleaved", "tools": []})
 
-    with pytest.raises(cli.SetupError, match="the conf has 'runType', a key of the tree format"):
+    with pytest.raises(cli.SetupError, match="the conf has 'runType', a key of the conf format of SV-COMP 2026"):
         run.execute()
 
     assert capsys.readouterr().out == ""

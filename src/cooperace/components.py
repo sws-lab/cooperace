@@ -415,7 +415,8 @@ class ComponentRunner:
             try:
                 spec.tool().executable(BaseTool2.ToolLocator(tool_directory=tool_location))
             except ToolNotFoundException as error:
-                problems.append(f"component {name!r}: {' '.join(str(error).split())}")
+                problems.append(f"component {name!r}: {' '.join(str(error).split())}; "
+                                "run scripts/download-tools.py")
                 continue
             except Exception:
                 #Reported with its traceback when run_step makes the tool-info object
@@ -441,10 +442,9 @@ class ComponentRunner:
 
         if execution.container_works(self.tools_dir):
             return []
-        return ["BenchExec cannot run a component in its container here (its messages above say why); "
-                "CoOpeRace runs components only in that container, which it can make under runexec or "
-                "benchexec: from a shell, run it under runexec as "
-                f"{os.path.join(TOOL_DIR, 'README.md')}, \"Running CoOpeRace by hand\", says"]
+        return ["BenchExec cannot run a component in its container here (its messages above say why). "
+                "From a shell, start CoOpeRace under runexec; "
+                f"{os.path.join(TOOL_DIR, 'docs', 'running.md')} says how"]
 
     def prepare(self) -> None:
         """Removes the witness files an earlier run delivered to the working
@@ -722,14 +722,14 @@ class ComponentRunner:
             internal_text = "passes" if internal else "does not pass"
             if problems:
                 say_line(f"CoOpeRace: WARNING: WitnessLint is not used ({'; '.join(problems)}): the internal "
-                         f"check decides on {step.component}'s witness {path}, which it {internal_text}")
+                         f"check decides on {step.component}'s witness {path}, which {internal_text} it")
                 counts = internal
             else:
                 got = witnesslint.lint_delivered(path, self.file, verdict, step.run_cpu_time_budget,
                                                  {self.file: self.task_path}, self.work_dir)
                 if got.outcome == witnesslint.FAILED:
                     say_line(f"CoOpeRace: WARNING: WitnessLint failed technically on {step.component}'s witness "
-                             f"{path} ({got.status}): the internal check decides, and it {internal_text}")
+                             f"{path} ({got.status}): the internal check decides, and the witness {internal_text} it")
                     counts = internal
                 else:
                     say_line(f"CoOpeRace: WitnessLint on {step.component}'s witness {path}: {got.outcome} "

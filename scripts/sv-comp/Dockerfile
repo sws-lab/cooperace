@@ -105,7 +105,7 @@ fresh_copy
 python3 -m src.cooperace.witnesslint
 
 echo
-echo "== ./cooperace under runexec with the competition's options, as BenchExec runs it =="
+echo "== ./cooperace under runexec, as in the competition, with at most 5000 processes and threads =="
 fresh_copy
 # The property, the task and the expected last line of smoketest.sh.
 eval "$(grep -E '^(PROPERTY|TASK|EXPECTED)=' smoketest.sh)"
