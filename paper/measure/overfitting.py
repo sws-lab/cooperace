@@ -1,5 +1,6 @@
-"""How much of the schedule is fitted: the hindsight gap, held-out scores, the ties among the schedules that are best
-on the training cells, and schedules fitted under a smaller budget. Writes the files rq2-*.tsv (README.md).
+"""How much of the score is fitted to the tasks: the hindsight gap, held-out scores, the ties among the schedules that
+are best on the training cells, and schedules fitted under a smaller budget. Writes the files rq2-*.tsv, except
+rq2-hindsight-split*.tsv, which prediction.py writes (../data/README.md).
 
     python paper/measure/overfitting.py --out DIR [--workers 4] [--without-ties]
 """

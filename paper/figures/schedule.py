@@ -13,7 +13,7 @@ sets the text; it needs the cm-super fonts.
 One panel per property, one row per step in run order. The x axis is the component's own CPU time, logarithmic up to
 SV-COMP's limit of 900 s. A pale track ends at the step's cap, which the label repeats. A dot is a cell the step
 decides, moved vertically at random (fixed seed): filled if the verdict scores points, hollow if it scores none. The
-right column gives the filled dots of all.
+right column gives the number of filled dots and the number of all dots of the step.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ DATA = HERE.parent / "data"
 PROPERTIES = ["no-data-race", "unreach-call", "no-overflow", "valid-memsafety"]
 XMIN, XMAX = 0.1, 900  # log axis: the fastest verdict takes 0.107 s; 900 s is SV-COMP's CPU-time limit
 
-# One colour per component in all panels.
+# One color per component in all panels.
 COLOR = {"dartagnan": "#257de0", "deagle": "#6a4ce2", "goblint": "#ee7fac", "iekke": "#ec4647",
          "ikos-conc": "#f47230", "saf": "#f2a600", "theta": "#00b894", "ugemcutter": "#008a17"}
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"

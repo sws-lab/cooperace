@@ -1,6 +1,6 @@
 """The submitted schedule replayed on the final results, step by step; the cells where the replay and CoOpeRace's final
 run differ; and the size of the search for the best schedule. Writes sigma0-steps.tsv, sigma0-verdicts.tsv,
-rq1-cells.tsv and search-space.tsv (README.md).
+rq1-cells.tsv and search-space.tsv (../data/README.md).
 
     python paper/measure/replay.py --out DIR
 """

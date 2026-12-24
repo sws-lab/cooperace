@@ -1,6 +1,6 @@
 """What each component contributes: the best schedule of every coalition of the components (the scheduled game), the
-oracle over it (the oracle game), removal costs, Shapley values and pair interactions; once more with the components'
-wrong verdicts deleted. Writes the files rq3-*.tsv (README.md).
+oracle over it (the oracle game), removal costs, Shapley values and pair interactions; and the best schedules once
+more with the components' wrong verdicts deleted. Writes the files rq3-*.tsv (../data/README.md).
 
     python paper/measure/contributions.py --out DIR [--workers 4]
 """

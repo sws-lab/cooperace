@@ -1,4 +1,4 @@
-"""The results tables, the cost model and the exact search of the measurements (README.md).
+"""The results tables, the cost model and the exact search of the measurements (../data/README.md).
 
 A run of a schedule costs C0 seconds at its start and D seconds per step on top of the component's own CPU time; the
 run's budget is 870 s. The optimizer's search (../../optimizer) takes this as it is, with every time shifted by D and
@@ -125,7 +125,8 @@ def final_table(without_wrong=False):
 
 # ------------------------------------------------------------------ schedules
 def _grid_cap(t, B=core.B, min_cap=LEAST):
-    """The least cap on the grid that admits an answer at time t (in the search's ticks); the budget: no cap."""
+    """The least cap on the grid that admits an answer at time t (in the search's ticks), or the budget, which stands
+    for no cap."""
     c = max(min_cap, -(-int(t) // core.TICKS))
     c = math.ceil((c - D) / GRID) * GRID + D
     return B if c >= B - 1 else float(c)
@@ -135,7 +136,8 @@ core._cap_of_ticks = _grid_cap
 
 
 def fit(table, p, players=None, run=RUN, train=None, engine="fastcore", tie="low"):
-    """(the best schedule, the search's result); of schedules with equal decisions the one with the lowest caps."""
+    """(the best schedule, the search's result). Of the schedules that decide every cell alike, it is the one with the
+    lowest caps, or with tie="high" the highest."""
     inst = table.instance(p, players, run, train)
     r = {"fastcore": fastcore, "core": core}[engine].solve(inst, time_limit=600.0)
     assert r.exhaustive, f"{p}: the search did not finish"

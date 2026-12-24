@@ -1,7 +1,7 @@
 """What the pre-run of the competition predicted for the submitted schedule, why the final run differs, and the best
 schedule on the pre-run results scored on the final ones. Needs the pre-run results of November 2026, which are not in
-this directory (README.md). Writes rq1-prediction.tsv, rq1-reasons.tsv, rq1-links.tsv and rq2-hindsight-split*.tsv, all
-sums over CoOpeRace's own schedules.
+this directory (../README.md). Writes rq1-prediction.tsv, rq1-reasons.tsv, rq1-links.tsv and rq2-hindsight-split*.tsv,
+which hold only CoOpeRace's own schedules and sums over them.
 
     python paper/measure/prediction.py --prerun tables-1205-noesbmc --out DIR
 """

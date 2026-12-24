@@ -41,7 +41,7 @@ def close(what: str, parts: list, total, n: int | None = None) -> None:
     global passed
     n = n or len(parts)
     s = sum((d(str(p)) for p in parts), Decimal())
-    # Half a unit of the coarsest stored value per term (rq1-prediction.tsv stores one decimal, the others two).
+    # One unit of the coarsest stored value per term (rq1-prediction.tsv stores one decimal, the others two).
     unit = max(Decimal(1).scaleb(d(str(x)).as_tuple().exponent) for x in [*parts, total])
     if abs(s - d(str(total))) > unit * n + Decimal("0.005"):
         failures.append(f"{what}: stored parts add to {s}, total is {total}")
@@ -167,7 +167,7 @@ def main() -> int:
           sum(int(r["wrong"]) for r in r19))
 
     # Ties (rq2-ties.tsv): tied + untied loss = held-out gap; tie-break + caps = tied loss; properties add to the
-    # category; best >= fit >= worst; the fits file sums to the summary.
+    # category; best >= fit >= worst; the number of fits is that of the held-out tables.
     ties = read("paper-numbers/rq2-ties.tsv")
     tie_by = by(ties, "scheme", "property")
     for scheme, protocol in (("provenance folds (5)", "provenance folds (5)"),
@@ -218,7 +218,7 @@ def main() -> int:
         wrong = sum(int(r["wrong"]) for r in rows)
         equal(f"{name}: wrong answers", wrong, ho_k[(protocol, "")]["wrong"])
 
-    # tab:components and RQ3 per property: Shapley values add to V(N) per game; properties add to the
+    # The components (Table 1) per property: Shapley values add to V(N) per game; properties add to the
     # category for every column; V(N) = opt(F).
     comp = read("paper-numbers/rq3-components.tsv")
     summ = by(read("paper-numbers/rq3-summary.tsv"), "game")
@@ -317,8 +317,8 @@ def main() -> int:
             equal(f"interaction {r['game']} {r['i']}-{r['j']}: properties = category",
                   float(by_pair[(r["game"], r["i"], r["j"])]), float(r["index"]), "0.000001")
 
-    # Wrong verdicts of the eight components: the listed file equals the data; Goblint's oracle removal cost
-    # recomputed per cell equals rq3-components.tsv; o(N) recomputed equals rq3-summary.tsv.
+    # Wrong verdicts of the eight components: the listed file equals the data. Goblint's oracle removal cost
+    # recomputed per cell equals rq3-components.tsv.
     wrong = mt.wrong_component_verdicts()
     listed = read("paper-numbers/rq3-wrong-verdicts.tsv")
     equal("rq3-wrong-verdicts.tsv: count", len(listed), len(wrong))
