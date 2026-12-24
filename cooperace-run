@@ -24,8 +24,9 @@
 # not inside a directory it overlays.
 #
 # CoOpeRace's output goes to stdout, runexec's report (CPU time, memory) to
-# stderr, and the witness files to the working directory. The exit status is
-# CoOpeRace's, 128+N if signal N ended it, and 1 if runexec did not run it.
+# stderr, and the witness files to the working directory, from which those of an
+# earlier run are removed first. The exit status is CoOpeRace's, 128+N if signal
+# N ended it, and 1 if runexec did not run it.
 #
 # runexec is /usr/bin/runexec, from BenchExec's Debian package, if it exists:
 # on Ubuntu 24.04 AppArmor lets only that one make user namespaces. Otherwise
@@ -64,6 +65,10 @@ fi
 
 OUT="$(mktemp -d /tmp/cooperace-run.XXXXXX)"
 trap 'rm -rf "${OUT}"' EXIT
+
+# CoOpeRace removes the witness of an earlier run itself, but under runexec only
+# in the overlay of the working directory.
+rm -f witness.yml witness.graphml
 
 TMPDIR=/tmp "${RUNEXEC[@]}" --container "${DIR_OPTIONS[@]}" --set-cgroup-value pids.max=5000 \
   --timelimit 900s --memlimit 15GB "${RUNEXEC_OPTIONS[@]}" \
