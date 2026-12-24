@@ -4,26 +4,26 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Reads the version that fm-tools' CI checks out of CoOpeRace's fm-tools entry.
+"""Reads from CoOpeRace's fm-tools entry the version that fm-tools' CI checks.
 
     scripts/sv-comp/fmtools-entry.py [--entry PATH_OR_URL] [--year 2027] OUTPUT_DIR
 
 The entry (data/cooperace.yml of fm-tools) is a local file, or a URL that is
-downloaded; the default is the file on fm-tools' main branch. The
-versions taken are those that the participations of SV-COMP YEAR and Test-Comp
-YEAR name as `tool_version` and that have no `full_container_images`, the
-selection that fm-tools' CI jobs `check-valid-required-packages-YEAR` and
-`check-installed-required-packages-YEAR` make with `yq` in its
-ci/.gitlab-ci.yml. Their `required_ubuntu_packages`, without duplicates and
-sorted as `yq unique` sorts them, are written one per line to
-OUTPUT_DIR/required-packages.txt; the version name to OUTPUT_DIR/version and
-its DOI, or nothing if it has none, to OUTPUT_DIR/doi.
+downloaded; the default is the file on fm-tools' main branch. The version is
+the one that the participations of SV-COMP YEAR and Test-Comp YEAR name as
+`tool_version`, as fm-tools' CI jobs `check-valid-required-packages-YEAR` and
+`check-installed-required-packages-YEAR` select it with `yq` in
+ci/.gitlab-ci.yml. The script writes three files into OUTPUT_DIR:
 
-Exits with status 1 and a message on stderr if no participation of YEAR
-names a version, if more than one version is named, or if the version named
-has `full_container_images`: for such a version the CI checks no package,
-and its job `smoke-test` runs the archive in that image, which no check here
-reproduces.
+- required-packages.txt: the version's `required_ubuntu_packages`, one per
+  line, without duplicates and sorted as `yq unique` sorts them;
+- version: its name;
+- doi: its DOI, or nothing if it has none.
+
+Exits with status 1 and a message on stderr if the entry cannot be read, if
+the participations of YEAR name no version or more than one, if the entry does
+not list that version exactly once, or if the version has
+`full_container_images`, because the CI checks no package of such a version.
 """
 
 from __future__ import annotations

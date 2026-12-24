@@ -6,12 +6,15 @@
 
 """Installs the BenchExec wheel that CoOpeRace bundles into lib/.
 
-CoOpeRace reads each component's output with that component's BenchExec
-tool-info module, imported from the one wheel lib/benchexec-*.whl (see
-src/cooperace/__init__.py). The wheel should be the BenchExec version that
-the SV-COMP bench-defs pin (the `benchexec` submodule of
-https://gitlab.com/sosy-lab/sv-comp/bench-defs), so that the competition and
-CoOpeRace interpret a component's output in the same way.
+    scripts/download-benchexec.py [--version V] [--replace]
+
+The wheel is tracked in the repository, so the script is needed only to change
+its version. CoOpeRace runs the components with the wheel's RunExecutor and
+reads their output with its tool-info modules (src/cooperace/toolinfo/ has those
+that the wheel lacks or has in an older version). The version should agree with
+the BenchExec revision that the SV-COMP bench-defs pin (the `benchexec`
+submodule of https://gitlab.com/sosy-lab/sv-comp/bench-defs), so that the
+competition and CoOpeRace interpret a component's output in the same way.
 
 The version and the SHA-256 of its wheel are BENCHEXEC_VERSION and
 BENCHEXEC_SHA256 below. The script writes them as a requirements file with a
@@ -19,7 +22,7 @@ hash and runs `pip download --require-hashes` on it, so pip refuses a wheel
 other than that file. `--version V` installs another version instead: the
 hash is then looked up in PyPI's JSON API (so it protects against a damaged
 download, not against a wheel that PyPI itself serves wrongly), and the script
-prints the line to copy into BENCHEXEC_VERSION and BENCHEXEC_SHA256.
+prints the values to copy into BENCHEXEC_VERSION and BENCHEXEC_SHA256.
 
 The script never removes a wheel unasked. If lib/ holds a benchexec wheel
 other than the wanted one, it exits with status 1 and changes nothing;

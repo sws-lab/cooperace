@@ -4,20 +4,25 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Runs inside the competition image (docker --privileged), started by
-# scripts/component-smoke.py. Lays out /home/cwd as on the SV-COMP machines
-# (bin/<tool dir>, sv-benchmarks, benchmark-defs; the tool directory is copied
-# from /in/root, with the component's archive from /in/tool as
-# tools/$COMPONENT, onto the tmpfs, since BenchExec cannot overlay a bind
-# mount of the host here; sv-benchmarks is a read-only bind mount) and runs BenchExec's `benchexec`
-# from the tool directory with the competition's options, one call and one
-# task per line of /smoke/queue.tsv ("<id> <property> <task .yml under c/>"),
-# one task at a time. The tool directory is a CoOpeRace whose default conf runs
-# the one component under test. While a task runs, a sampler records every
-# second the pids.peak, memory.peak and processes of each cgroup below
-# BenchExec's into /out/<id>.cgroups.tsv.
-# Env: COMPONENT (its directory name), DOI (its DOI), ATTRS (the <benchmark> limits), CORES (BenchExec --allowedCores),
-# RUN_TIMEOUT (seconds per BenchExec call).
+# Runs the tasks of a component smoke with BenchExec. scripts/component-smoke.py
+# starts this script inside the competition image (docker run --privileged).
+#
+# It lays out /home/cwd as on the SV-COMP machines: bin/<tool directory>,
+# sv-benchmarks and benchmark-defs. The tool directory is a CoOpeRace whose
+# default conf runs only the component under test. It is copied from /in/root,
+# with the component's archive from /in/tool as tools/$COMPONENT, onto a tmpfs,
+# since BenchExec cannot overlay a bind mount of the host here. sv-benchmarks is
+# a read-only bind mount.
+#
+# For each line of /smoke/queue.tsv ("<id> <property> <task .yml under c/>"),
+# one after the other, it calls `benchexec` from the tool directory with the
+# competition's options. While a task runs, a sampler records every second the
+# pids.peak, memory.peak and process names of each cgroup below BenchExec's into
+# /out/<id>.cgroups.tsv.
+#
+# Environment: COMPONENT, the component's directory name; DOI, its archive's DOI;
+# ATTRS, the limits as attributes of <benchmark>; CORES, for benchexec's
+# --allowedCores; RUN_TIMEOUT, the seconds a benchexec call may take.
 set -uo pipefail
 umask 000
 mkdir -p /sys/fs/cgroup/init /sys/fs/cgroup/benchexec

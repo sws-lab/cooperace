@@ -1,11 +1,11 @@
 name: CI
 
-# The fundamentals, which need no component under tools/ and no BenchExec run:
-# lint, license headers, shell scripts, the launcher and the unit tests, and in
-# a job of its own the optimizer's tests. The tests marked slow (randomized
-# cross-checks, about an hour; pyproject.toml), the integration suite
-# (tests/integration) and the smoke test of the archive (make svcomp) are run
-# by hand.
+# The checks that need no component under tools/ and no BenchExec run: lint,
+# license headers, shell scripts, the launcher, the unit tests and the numbers
+# of the competition paper, and in a job of its own the optimizer's tests. The
+# tests marked slow (randomized cross-checks; pyproject.toml says how long they
+# take), the integration suite (tests/integration) and the smoke test of the
+# archive (make svcomp) are run by hand.
 on:
   push:
   pull_request:
@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.12 is the Python of the competition image, 3.10 the oldest the
-        # project supports (requires-python in pyproject.toml).
+        # 3.12 is the runner's own Python, 3.10 the oldest the project
+        # supports (requires-python in pyproject.toml).
         python-version: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -57,8 +57,8 @@ jobs:
       - name: The numbers of the competition paper match their data
         run: python paper/tables/check.py
 
-  # The optimizer's tests, on generated instances: they need no table and no
-  # component (the tests of real tables are skipped without them).
+  # The optimizer's tests, on generated instances. The tests that need real
+  # tables or the optimizer written in Lean (fvopt) are skipped here.
   optimizer-tests:
     runs-on: ubuntu-24.04
     steps:

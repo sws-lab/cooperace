@@ -4,21 +4,21 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Checks that a conf is one CoOpeRace may be submitted with.
+"""Checks that a conf, a configuration file of CoOpeRace, may be submitted to SV-COMP.
 
     scripts/sv-comp/submission-conf.py ARCHIVE_DIR [CONF]
 
 CONF (default: ARCHIVE_DIR/conf/svcomp27.json, the conf the archive runs) is
-loaded with config.load_strategies of the code in ARCHIVE_DIR (an unpacked
-archive or a checkout), and it is a submission conf if it has a strategy for
-each property of properties.FORMULAS and every strategy is in the
-first-verdict mode ("firstVerdict": true) without "vetoWindows": the first
-accepted verdict is delivered at once, with the deciding component's own
-witness. The bracket mode, in which an answer can wait for other components
-and a witness can come from another component, is not submitted. Every
-component must also be bounded by a limit of its own: a CPU-time limit, or
-a wallTimeLimit of the last phase it is in, so that a component that does
-not end by itself is not left to the run's CPU-time budget alone.
+loaded with config.load_strategies of the code in ARCHIVE_DIR, an unpacked
+archive or a checkout. It is a submission conf if it has a strategy for each
+property of properties.FORMULAS and every strategy is in the first-verdict
+mode ("firstVerdict": true) without "vetoWindows": the first accepted verdict
+is delivered at once, with the deciding component's own witness. The bracket
+mode, in which an answer can wait for other components and a witness can come
+from another component, is not submitted. Every component must also be bounded
+by a limit of its own: a CPU-time limit, or a wallTimeLimit of the last phase
+it is in, so that a component that does not end by itself is not left to the
+run's CPU-time budget alone.
 
 Prints nothing and exits 0 for a submission conf; prints one line per
 problem on stderr and exits 1 otherwise, and exits 2 for a conf that cannot

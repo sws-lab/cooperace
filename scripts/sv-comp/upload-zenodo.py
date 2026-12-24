@@ -5,78 +5,45 @@
 # SPDX-License-Identifier: MIT
 
 """Upload the CoOpeRace SV-COMP archive to a draft of a Zenodo record, and
-optionally publish it.
-
-The archive goes into an unpublished draft as the file cooperace.zip, whatever
-the local file is called (--upload-name changes that name).  --record-id names
-that draft or a published version of the record.  For a published version the
-script uses the draft of the record's next version if there is one (made in
-the Zenodo UI with "New version", or by an earlier run); if there is none,
---new-version creates it with the deposit API's newversion action, and without
---new-version the script stops.  It never creates a second draft.  A published
-version opened for editing is refused: the script changes files only in a
-draft that has never been published.
-
-An archive that the latest published version already holds (the upload's name
-with the local MD5) is refused before a draft is created or changed, so that
-running again after a publish whose reply was lost does not publish the same
-archive a second time.
-
-fm-tools accepts a Zenodo record with exactly one file, and Zenodo's
-newversion action copies the files of the latest published version into the
-new draft.  Before anything in the draft is changed, its files are sorted out:
-  - a file of the upload's name (cooperace.zip) with the MD5 of the local file
-    is kept and the archive is not sent again;
-  - a file with the name and MD5 of a file of the latest published version was
-    inherited from that version and is deleted;
-  - another file of the upload's name is an earlier upload to this draft and
-    is deleted;
-  - any other file stops the script, which lists it and uploads nothing.
-
-The archive is sent with one PUT request to the draft's files-API bucket
-(links.bucket), streamed from disk, so the progress display counts the bytes
-handed to the connection.  Afterwards the MD5 of the local file is compared
-with the checksum Zenodo reports for the uploaded file, and the draft must
-hold exactly one file, the archive under the upload's name; otherwise the
-script prints what it found and exits 1.
-
-The script prints the draft's record ID, the DOI Zenodo reserved for it and
-its web page, so that the draft can be inspected before it is published, and
-the command that publishes it.  --publish publishes the draft once both checks
-have passed, then checks that the published record holds exactly that one
-file and prints its DOI and page.  A published version cannot be withdrawn,
-so the script publishes only when asked to.  If the publish request fails
-without a clear refusal from Zenodo, whether the draft was published is
-unknown: check the record's page before running again.
+optionally publish it. docs/archive.md describes the whole procedure.
 
 The usual upload takes two runs.  The first makes the draft of the next
 version of the published record 123456 and uploads the archive to it as
 cooperace.zip; the second, after the draft has been checked on Zenodo,
 publishes that draft, named by the ID the first run printed:
-    python scripts/sv-comp/upload-zenodo.py --record-id 123456 --new-version --file dist/cooperace.zip
-    python scripts/sv-comp/upload-zenodo.py --record-id <draft ID> --publish --file dist/cooperace.zip
-The second run finds the archive in the draft, sends nothing and leaves the
-draft's metadata as it is.
+    python3 scripts/sv-comp/upload-zenodo.py --record-id 123456 --new-version --file dist/cooperace.zip
+    python3 scripts/sv-comp/upload-zenodo.py --record-id <draft ID> --publish --file dist/cooperace.zip
+The Zenodo access token is read from ZENODO_TOKEN or given with --token.
 
-The draft's metadata (title, creators, version, license, ...) is replaced by the
-contents of --metadata before the file is uploaded; the default is
-zenodo-metadata.json next to this script.  Pass --no-metadata to leave the
-draft's metadata as it is.  When the draft already holds the archive and
-nothing is uploaded, the metadata is not touched either (--metadata-only sets
-it).
+The draft: --record-id names a draft or a published version of the record.
+For a published version the script uses the draft of the record's next version
+if there is one; if there is none, --new-version creates it, and without
+--new-version the script stops.  It never creates a second draft.  It refuses
+a published version opened for editing, and an archive that the latest
+published version already holds, so that running again after a publish whose
+reply was lost does not publish the same archive a second time.
 
-Configuration defaults to environment variables for the token so you can export
-ZENODO_TOKEN once and run the script without flags. The record ID must be
-provided explicitly via --record-id.
+The files: fm-tools accepts a Zenodo record with exactly one file, but Zenodo
+copies the files of the latest published version into a new draft.  The script
+deletes these copies and earlier uploads of the archive from the draft.  Any
+other file stops it before it changes anything in the draft.  An archive that
+the draft already holds, by its MD5, is not sent again.  After the upload the
+draft must hold exactly one file, the archive with the MD5 of the local file;
+otherwise the script prints what it found and exits 1.
 
-The draft's "version" is the line of cooperace/VERSION in the archive (for
-example "svcomp27 745cd85": the fm-tools version and the commit the archive was
-built from), so that several uploads can be told apart.  --version overrides it;
-without an archive, the "version" of the metadata file is kept.
+The metadata: the draft's metadata (title, creators, version, license, ...) is
+replaced by the contents of --metadata before the file is uploaded.  Its
+"version" is the line of cooperace/VERSION in the archive (for example
+"svcomp27 745cd85": the fm-tools version and the commit the archive was built
+from), so that several uploads can be told apart; without an archive it is
+that of the metadata file.  If the draft already holds the archive, the
+metadata is left as it is, so that changes made while checking the draft are
+kept.
 
---metadata-only sets the draft's metadata and uploads nothing, so it needs no
-archive; it leaves the draft's files as they are and cannot be combined with
---publish.
+Publishing: a published version cannot be withdrawn, so the script publishes
+only with --publish and only after these checks.  If the publish request fails
+without a clear refusal from Zenodo, whether the draft was published is
+unknown: check the record's page before running again.
 """
 
 from __future__ import annotations

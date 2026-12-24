@@ -4,42 +4,40 @@
 #
 # SPDX-License-Identifier: MIT
 
-# The two environments in which fm-tools' CI checks the archive for SV-COMP
-# 2027 (ci/.gitlab-ci.yml of sosy-lab/benchmarking/fm-tools, read at commit
-# 76127d5 of 2026-11-02; the image digests are those of that day), one target each; `make svcomp` builds and
-# runs both. The build context is dist/: the archive dist/cooperace.zip, and
-# in dist/fmtools/ what scripts/sv-comp/fmtools-entry.py read from
-# CoOpeRace's fm-tools entry (required-packages.txt) and the note that says
-# which archive is checked (archive-note.txt).
+# The two environments in which fm-tools' CI checks an archive for SV-COMP 2027
+# (ci/.gitlab-ci.yml of sosy-lab/benchmarking/fm-tools), one target each.
+# `make svcomp` builds and runs both; docs/archive.md describes the checks.
 #
-# Target `ci`, job `smoke-test`: docker.io/ubuntu:26.04 as root, the packages
-# its before_script installs, then the version's required_ubuntu_packages,
-# which `fm-weck smoke-test --gitlab-ci-mode` installs with `apt install -y`
-# (fm-weck 1.8.1, fm_weck/smoke_test_mode.py), then ./smoketest.sh in the
-# unpacked archive. The before_script also runs `pipx install fm-weck`, which
-# is left out: fm-weck only downloads and unpacks the archive and runs the two
-# commands above. Run it with `docker run --privileged`: the CI's cgroup setup
-# writes to /sys/fs/cgroup.
+# The build context is dist/: the archive dist/cooperace.zip, and in
+# dist/fmtools/ the required packages of CoOpeRace's fm-tools entry
+# (required-packages.txt, from scripts/sv-comp/fmtools-entry.py) and the note
+# that says which archive is checked (archive-note.txt, from the Makefile).
 #
-# Target `competition`, the competition image user:2027 of
-# sosy-lab/benchmarking/competition-scripts, which fm-tools' CI job
-# `check-installed-required-packages-2027` runs in. Nothing is installed. The
-# check fails unless `dpkg --get-selections <package> | grep install`
-# succeeds for every required package, as that job requires, and then runs
-# ./smoketest.sh directly, as in the CI. Last it runs smoketest.sh's task with
-# ./cooperace under runexec with the competition's directory modes and limits,
-# as BenchExec runs a tool there, and checks the verdict and the witness as
-# smoketest.sh does. runexec does not run smoketest.sh itself: inside a run,
-# BenchExec makes the components' cgroups only if CoOpeRace's processes are
-# the only ones in the run's cgroup, and smoketest.sh's shell would be another.
-# The archive is copied to /opt/cooperace, which must be a tmpfs (`docker run
+# Target `ci` is the CI job `smoke-test`. Two steps of the job are left out:
+# `pipx install fm-weck`, because fm-weck only downloads and unpacks the
+# archive, installs the required packages with `apt install -y` and runs
+# ./smoketest.sh (fm_weck/smoke_test_mode.py), which this target does without it
+# on the local archive; and `dpkg --add-architecture i386`, because CoOpeRace
+# requires no package of that architecture. The container must run with
+# `--privileged`: the CI's cgroup setup writes to /sys/fs/cgroup.
+#
+# Target `competition` is the competition image user:2027 of
+# sosy-lab/benchmarking/competition-scripts, in which the CI job
+# `check-installed-required-packages-2027` runs. Nothing is installed in it.
+# Its last check runs the task of smoketest.sh with ./cooperace under runexec,
+# as BenchExec runs a tool in the competition. runexec does not run smoketest.sh
+# itself: inside a run, BenchExec makes the components' cgroups only if
+# CoOpeRace's processes are the only ones in the run's cgroup, and smoketest.sh's
+# shell would be another. /opt/cooperace must be a tmpfs (`docker run
 # --privileged --tmpfs /opt/cooperace:exec`): runexec's overlay of it is then
 # the first level, and a component's overlay inside it the second, which the
-# kernel's overlayfs allows; on the image's own overlay file system the
-# component's would be a third, which it refuses.
+# kernel's overlayfs allows. On the image's own overlay file system the
+# component's would be a third, which it refuses, and fuse-overlayfs is in
+# neither image.
 #
-# fuse-overlayfs is in neither image. The archive is unpacked in a stage of
-# its own, so that neither image gets `unzip`.
+# The archive is unpacked in a stage of its own, so that neither image gets
+# `unzip`. The images are pinned by digest; `docker buildx imagetools inspect
+# IMAGE:TAG` prints the current digest of a tag.
 ARG CI_IMAGE=docker.io/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
 ARG COMPETITION_IMAGE=registry.gitlab.com/sosy-lab/benchmarking/competition-scripts/user:2027@sha256:5235ed22e8157783ba04e52b5576fe70045105f7f10a67c9221f9860ff637d3e
 
@@ -112,7 +110,7 @@ eval "$(grep -E '^(PROPERTY|TASK|EXPECTED)=' smoketest.sh)"
 # The task and the property are under /home, as in the competition, where the
 # run's directory is /home/cwd and the tasks are in /home/cwd/sv-benchmarks:
 # the run sees them, and every component's container must make them visible
-# again under the /home it hides (the pre-run of 26 Oct 2026 failed on this).
+# again under the /home it hides.
 rm -rf /home/cwd && mkdir -p /home/cwd/sv-benchmarks
 cp "${PROPERTY}" "${TASK}" /home/cwd/sv-benchmarks/
 PROPERTY="../../home/cwd/sv-benchmarks/$(basename "${PROPERTY}")"

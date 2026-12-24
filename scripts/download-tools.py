@@ -7,10 +7,20 @@
 """Installs the components that the lock files name into tools/, and writes
 the options each is run with into tools-options.json.
 
+    scripts/download-tools.py [--pool]            install what is missing or has another DOI
+    scripts/download-tools.py --check [--pool]    compare only, without a network connection
+    scripts/download-tools.py --dry-run [--pool]  look the DOIs up in fm-tools, change nothing
+    scripts/download-tools.py --options-only      write tools-options.json only
+
+`--fm-tools-dir DIR` reads the entries of fm-tools from a checkout of
+https://gitlab.com/sosy-lab/benchmarking/fm-tools instead of gitlab.com. The
+script needs the Python packages fm-tools and PyYAML, except for `--check`
+without `--fm-tools-dir`. It can be run from any directory; the lock files,
+tools-options.json and tools/ are in the repository that contains it.
+
 A lock file has one "<name>: <doi>" line per component, where <name> is the
 fm-tools entry of the component (data/<name>.yml of the fm-tools repository)
-and <doi> is the DOI of one of the versions that entry lists. There are two,
-both tracked:
+and <doi> is the DOI of one of the versions that entry lists. There are three:
 
 - tools.txt names the components of the SV-COMP archive;
   scripts/svcomp-dist.sh packs these. They are always installed.
@@ -18,11 +28,16 @@ both tracked:
   run (src/cooperace/components.py, REGISTRY). The archive holds those of
   them that its conf variant runs (svcomp-dist.sh, CONF_VARIANT), and no
   other. They are installed only with `--pool`.
+- tools-checkers.txt names the checkers that the archive bundles beside its
+  components: WitnessLint, which src/cooperace/witnesslint.py runs as the
+  competition runs it. They are always installed, and have no options in
+  tools-options.json.
 
 The script installs exactly those archives, and never chooses a version
-itself. Of the versions an fm-tools entry lists with a DOI, the one taken is
-the first whose options hold no `${witness}`: a version with that placeholder
-is a witness validator, which shares its archive with the verifier.
+itself. Several versions of an fm-tools entry can have the same DOI. For a
+component, the one taken is the first whose options hold no `${witness}`: a
+version with that placeholder is a witness validator, which shares its archive
+with the verifier. For a checker, the first is taken.
 
 Each installed component records its DOI in tools/<name>/.doi, written after
 the installation has finished. A component is installed again when its
@@ -34,25 +49,19 @@ origin you know, write the record yourself:
 `echo 10.5281/zenodo.NNN > tools/<name>/.doi`.
 
 tools-options.json, tracked beside the lock files, holds for every component
-of both lock files, by its name, an object with its "doi", the fm-tools
+of tools.txt and tools-pool.txt an object with its "doi", the fm-tools
 "version" whose options were taken and the "options" themselves, the
 `benchexec_toolinfo_options` of that version. CoOpeRace passes these options
 to the component's tool-info module and refuses to run a component whose
-tools/<name>/.doi is not the DOI recorded there. fm-tools gives one list of
-options per version, the same for every property; options per property would
-be a further key of a component's object. Every run of the script that reads
-fm-tools brings the file up to date for the components whose DOI it does not
-match, before installing anything; `--options-only` does only that, so that
-the file can be written from a checkout of fm-tools (`--fm-tools-dir`)
-without downloading a component, and rewrites the object of every
-component, also of one whose DOI matches.
+tools/<name>/.doi is not the DOI recorded there. Before it installs anything,
+the script brings the file up to date for the components whose DOI it does not
+match. `--options-only` does only that, and for every component, so that it
+also takes options that fm-tools has changed for the same DOI.
 
-Without a network connection `--check` compares tools/ with tools.txt (and
-with tools-pool.txt, with `--pool`) and tools-options.json with both lock
-files, and exits 1 if a component would be installed or the options file
+`--check` exits 1 if a component would be installed or tools-options.json
 would change; given `--fm-tools-dir`, it also compares the options with the
-fm-tools entries. `--dry-run` also looks up the DOIs in fm-tools, and fails on
-one that fm-tools does not list, but changes nothing.
+fm-tools entries. `--dry-run` fails if fm-tools does not list the DOI of a
+component that would be installed.
 
 Without `--fm-tools-dir` the entries are read from gitlab.com at one commit
 of fm-tools, FM_TOOLS_REVISION, where they list every archive of tools.txt:
@@ -65,28 +74,15 @@ adds is installed from a clone of fm-tools with that request merged, passed as
     git fetch origin main refs/merge-requests/NNN/head:refs/mr/NNN
     git switch -c with-mrs origin/main && git merge refs/mr/NNN
 
-A DOI that the entries do not list is refused, unless the tracked file
-tools-unlisted.txt names it as an exception, one "<name>: <doi> <commit>" line
-per component, where <commit> is a commit of fm-tools main whose entry
-lists the DOI. CoOpeRace bundles the newest archive of a component that the
-organizers have run in a pre-run on the current task set, so that every
-component it runs has results to choose the conf by; when fm-tools has since
-registered a newer archive that has not run yet, the bundled DOI is gone from
-its entry. For such a component the script reads its version and options
-from the entry at <commit> (`git show` in `--fm-tools-dir`, which must have
-<commit> in the history of its HEAD, or gitlab.com at that commit), says so on
-one line beginning "EXCEPTION", and refuses the exception where the entries
-list the DOI after all, or when it names another DOI than the lock file or a
-component of no lock file.
-
-A third lock file, tools-checkers.txt, names the checkers the archive bundles
-beside its components: WitnessLint, which src/cooperace/witnesslint.py runs as
-the competition runs it. A checker is always installed, like a component of
-tools.txt, but its fm-tools versions are witness validators, so the first
-version with its DOI is taken, and it has no options in tools-options.json.
-
-The script can be run from any directory; the lock files, tools-options.json
-and tools/ are in the repository that contains it.
+A DOI that the entries do not list is refused, unless tools-unlisted.txt names
+it as an exception, one "<name>: <doi> <commit>" line per component, where
+<commit> is a commit of fm-tools main whose entry lists the DOI. Exceptions
+arise because fm-tools replaces the DOI in an entry when a newer archive is
+registered. The script then reads the version and the options from the entry at
+<commit> (`git show` in `--fm-tools-dir`, which must have <commit> in the
+history of its HEAD, or gitlab.com at that commit) and says so on one line
+beginning "EXCEPTION". It refuses an exception for a DOI that the entries do
+list, for another DOI than the lock file's, or for a component of no lock file.
 """
 from __future__ import annotations
 
@@ -103,7 +99,8 @@ POOL_FILE = ROOT / "tools-pool.txt"
 UNLISTED_FILE = ROOT / "tools-unlisted.txt"
 CHECKERS_FILE = ROOT / "tools-checkers.txt"
 FM_TOOLS_RAW_URL = "https://gitlab.com/sosy-lab/benchmarking/fm-tools/-/raw/{revision}/data/"
-# The commit of fm-tools (main on 3 December 2026) whose entries are read without --fm-tools-dir
+# The commit of fm-tools' main branch whose entries are read without --fm-tools-dir. They must list
+# every DOI of the lock files that tools-unlisted.txt does not name
 FM_TOOLS_REVISION = "204bdb6006e3240bb8614c19101504e2eb22519b"
 OPTIONS_FILE = ROOT / "tools-options.json"
 TOOLS_ROOT = ROOT / "tools"

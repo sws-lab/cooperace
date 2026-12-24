@@ -4,8 +4,8 @@
 # Binary files that git would otherwise only guess about.
 *.whl binary
 
-# Verification tasks and property files copied from the SV-Benchmarks collection
-# keep their upstream bytes, including their CRLF line endings: a task is given
-# to the components as it is, and a witness refers to it by its hash.
+# These copies of verification tasks and property files of the SV-Benchmarks
+# collection have CRLF line endings, unlike the originals. Git keeps their bytes,
+# because a witness refers to its task by the hash of the file.
 tests/no-data-race/** -text
 tests/properties/** -text

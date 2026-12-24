@@ -4,56 +4,32 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Component smoke harness: does CoOpeRace run this archive of a component?
+"""Checks within minutes whether CoOpeRace runs one archive of a component.
 
-When a component's archive changes, what breaks usually shows only inside
-CoOpeRace: a renamed witness file, a new option the tool-info module must
-pass, an output line the module no longer reads. This script takes one
-archive of one component and answers within minutes:
+    python3 scripts/component-smoke.py run COMPONENT [--archive ARCHIVE] [OPTION ...]
+    python3 scripts/component-smoke.py all [--tools-list FILE ...] [--archive bundled|registered] [OPTION ...]
+    python3 scripts/component-smoke.py report RUN_DIR [OPTION ...]
+    python3 scripts/component-smoke.py select --table verified.parquet --svb DIR --component NAME=DOI ... > tasks.tsv
 
-1. It fetches the archive as scripts/download-tools.py does (the single file
-   of the Zenodo record, its MD5 checked against Zenodo's, unpacked with one
-   top-level directory and the file modes kept), records its size, SHA-1 and
-   SHA-256, and runs the static checks of scripts/archive-static-check.py.
-   A Zenodo record id, a local zip and an unpacked directory are accepted;
-   the default is the DOI that tools.txt or tools-pool.txt names. Each
-   archive goes into a new directory of its own under --work.
-2. It runs the component the way CoOpeRace runs it: a copy of CoOpeRace (its
-   src/, lib/ and conf/witnesses.json) whose default conf has one strategy
-   per property with the component alone, with the limits, `ignoreIfCalls`
-   and phase wall-time limit that conf/svcomp27.json gives it, and whose
-   tools-options.json holds the options of the archive's fm-tools version.
-   It runs through BenchExec's `benchexec` and CoOpeRace's tool-info module in
-   the competition image, with the competition's BenchExec options, at the
-   pre-run limits (3 GB, 1 core, 15 min), one task at a time
-   (scripts/component-smoke-inside.sh). The launcher of the copy runs
-   cli.main unchanged and only observes: it keeps CoOpeRace's work directory
-   (the component's run directory, with its witness files) and lists every
-   file each component run wrote anywhere in its container.
-3. It reports per task the component's status, what CoOpeRace made of it
-   (the "Result:" of confirm_verdict, the verdict line), the expected verdict
-   and the pre-run row of the task, the witness files written (name, entry
-   type, format version), whether CoOpeRace's witness check passed the one it
-   delivered, WitnessLint's exit code on each, CPU time and peak memory
-   against the pre-run, the peak number of tasks of the component's cgroup,
-   the files written outside the component's directory, and witness files
-   the archive ships. It writes results.tsv and summary.md into the run's
-   directory and exits 1 with one line "FAIL <component> <task>: <reason>"
-   per failure.
+When a component publishes a new archive, what breaks usually shows only inside
+CoOpeRace. `run` fetches the archive, makes the static checks of
+scripts/archive-static-check.py, runs the component through CoOpeRace on the
+tasks of scripts/component-smoke-tasks.tsv in the competition image
+(scripts/component-smoke-inside.sh), and compares its answers, witnesses, CPU
+time and memory with the expected verdicts and with the organizers' pre-run. It
+writes results.tsv and summary.md into the run's directory and exits 1 with one
+line beginning "FAIL" per failure. `all` does this for every component of
+tools.txt or of the lock files given, `report` evaluates a run again, and
+`select` writes the task file from a table of pre-run results.
+docs/component-smoke-test.md describes the steps, the failures and what the
+script needs (`--work`, `--svb`, `--benchexec`, `--wrapper`, `--witnesslint`).
 
-Commands (python3 3.10+, PyYAML for the fm-tools entries):
+COMPONENT is the component's name in fm-tools, which is its directory under
+tools/. ARCHIVE is a Zenodo record id or DOI, a local zip, an unpacked
+directory, "registered" (the newest archive in fm-tools) or "bundled", the
+default: the DOI that tools.txt or tools-pool.txt names.
 
-  component-smoke.py run COMPONENT [--archive ID|ZIP|DIR|registered] ...
-  component-smoke.py all [--tools-list FILE ...] ...
-  component-smoke.py report RUN_DIR
-  component-smoke.py select --table verified.parquet --svb DIR > tasks.tsv
-
-COMPONENT is the component's fm-tools name (its directory under tools/). A
-component without a registry entry is not run: the script says "no registry
-entry" and lists what an entry would need. The tasks are those of
-scripts/component-smoke-tasks.tsv for the component (`select` wrote it from
-the pre-run table); a component of the registry that no conf property uses
-is run on the properties that file gives it, without limits of its own."""
+The script needs Python 3.10 or later with PyYAML, and pandas for `select`."""
 from __future__ import annotations
 
 import argparse
@@ -400,8 +376,8 @@ def unpack(zip_path: Path, target: Path, name: str) -> Path:
 
 def resolve_archive(component: str, archive_arg: str | None, tree: Path, work: Path,
                     fm_tools_dir: Path | None) -> Archive:
-    """The Archive of `component` that `archive_arg` names (see the module
-    docstring), fetched and unpacked into a new directory under
+    """The Archive of `component` that `archive_arg` names (ARCHIVE in the
+    module docstring), fetched and unpacked into a new directory under
     work/archives/ unless it is an unpacked directory."""
     lock = {**read_lock(tree / "tools-pool.txt"), **read_lock(tree / "tools.txt")}
     unlisted = read_unlisted(tree / "tools-unlisted.txt")
@@ -793,8 +769,8 @@ def find_files_dir(out_dir: Path) -> Path | None:
 def cgroup_peaks(path: Path) -> tuple[int | None, int | None]:
     """(peak tasks, peak memory) of the component's cgroup from the sampler
     file `path`: the maximum over the cgroups that hold no other cgroup and
-    lie below the run's own (two levels or more below BenchExec's), which
-    are those of CoOpeRace's component runs."""
+    lie at least three levels below BenchExec's, which are those of
+    CoOpeRace's component runs."""
     if not path.is_file():
         return None, None
     pids = memory = None
@@ -843,8 +819,9 @@ def image_of(wrapper: Path) -> str:
 
 
 def docker_run(args, run_dir: Path, root: Path, archive: Archive, tasks: list[dict]) -> None:
-    """Runs the tasks in the competition image, one at a time, with a
-    deadline: the inside script, then WitnessLint is run by lint_witnesses."""
+    """Runs the tasks in the competition image, one at a time, with
+    component-smoke-inside.sh, and removes the container if it exceeds its
+    deadline. WitnessLint runs later (lint_witnesses)."""
     wrapper = Path(args.wrapper)
     out = run_dir / "out"
     out.mkdir()
@@ -1188,13 +1165,13 @@ def run_all(args) -> int:
 # Task selection from the pre-run table
 
 def select(args) -> int:
-    """Writes the task file: for each component and property, the fastest
-    task the component's newest pre-run answered `true` correctly, the
-    fastest it answered `false` correctly, the fastest non-answer that ends
-    within a few seconds or at the conf's CPU-time limit, and the fastest
-    pair of ilp32/lp64 twins it answered, of the main Concurrency category,
-    leaving out tasks whose program calls a function of the component's
-    `ignoreIfCalls` in that property."""
+    """Writes the task file from the pre-run table: for each component and
+    property, the task with the fastest correct `true`, the one with the
+    fastest correct `false`, the one with the fastest run without an answer
+    (under 30 s, else a timeout if the conf gives the component at most 60 s),
+    and the fastest pair of ILP32 and LP64 twins. It takes tasks of the
+    Concurrency categories, except those whose program calls a function of
+    the component's `ignoreIfCalls` in that property."""
     import pandas as pd  # noqa: PLC0415
 
     tree = Path(args.cooperace).resolve()

@@ -1,8 +1,8 @@
-# The checkers the SV-COMP archive bundles beside its components, one
-# "<name>: <doi>" line each (scripts/download-tools.py installs them into
-# tools/<name>, scripts/svcomp-dist.sh packs them).
+# The checkers that the SV-COMP archive bundles beside its components, one
+# "<fm-tools name>: <doi>" line each. scripts/download-tools.py installs them
+# into tools/<name>, and scripts/svcomp-dist.sh packs them.
 #
-# WitnessLint 2.4 (fm-tools witnesslint, versions 2.4-*-witnesses-v1/v2), the
-# archive bench-defs' witnesslint-validate-{violation,correctness}-witnesses-v2
-# run in the 2027 pre-runs; src/cooperace/witnesslint.py runs it as they do.
+# WitnessLint 2.4 is the archive with which the pre-runs for SV-COMP 2027
+# checked the witnesses. src/cooperace/witnesslint.py runs it with the options
+# of the competition.
 witnesslint: 10.5281/zenodo.24089806

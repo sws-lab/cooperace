@@ -4,14 +4,15 @@
 #
 # SPDX-License-Identifier: MIT
 
-# Runs CoOpeRace on its own smoke-test task from the root of the unpacked
-# archive, as fm-tools' CI runs this script (as root, where BenchExec can make
-# each component's container without runexec), and fails unless
-# the task gets the verdict it is known to have:
-# the last line of the output is exactly "CoOpeRace verdict: false(no-data-race)" (the line
-# BenchExec's tool-info module reads) and a witness is written to the working
-# directory: a well-formed witness.graphml, or a witness.yml that parses as
-# YAML (Dartagnan svcomp27 writes YAML violation witnesses).
+# The smoke test of the SV-COMP archive. fm-tools' CI runs it in the root of the
+# unpacked archive, as the user root, for whom BenchExec can make each
+# component's container without runexec.
+#
+# It runs CoOpeRace on a task with a data race and fails unless
+#   - the last line of the output, which BenchExec's tool-info module reads, is
+#     exactly "CoOpeRace verdict: false(no-data-race)", and
+#   - a witness is written to the working directory: a well-formed
+#     witness.graphml, or a witness.yml that parses as YAML.
 
 set -euo pipefail
 

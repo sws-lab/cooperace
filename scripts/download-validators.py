@@ -8,6 +8,12 @@
 validators/ (git-ignored), one directory per validator version, named
 <fm-tools tool>-<version>, which is what run.py expects.
 
+    scripts/download-validators.py [--dir validators] [--format yaml-2.2|graphml-1.0|all]
+                                   [--fm-tools-dir DIR]
+
+Run it in the root of the repository, or give `--dir`, which is relative to the
+working directory. It needs the Python packages fm-tools and PyYAML.
+
 The validators are grouped by the witness format they read, the formats of
 WITNESS_FORMATS in tests/integration/run.py:
 
@@ -22,9 +28,6 @@ A version is looked up in data/<tool>.yml of the main branch of fm-tools on
 gitlab.com, or of the checkout `--fm-tools-dir` (for a version that is only in
 an open merge request, a copy of fm-tools with the request applied). A
 directory that exists is left as it is.
-
-    scripts/download-validators.py [--dir validators] [--format yaml-2.2|graphml-1.0|all]
-                                   [--fm-tools-dir DIR]
 """
 import argparse
 from pathlib import Path

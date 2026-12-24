@@ -14,14 +14,14 @@ FMTOOLS_ENTRY ?=
 # (scripts/svcomp-dist.sh, conf/README.md "The witness table").
 WITNESS_MODE ?= default
 export WITNESS_MODE
-# Another conf packed as conf/svcomp27.json: NAME for conf/svcomp27-NAME.json
-# with the components of tools-pool.txt it runs (scripts/svcomp-dist.sh). The
-# fm-tools entry (FMTOOLS_ENTRY) must then list those components' required
-# packages too. It must be a submission conf (first-verdict mode in every
-# property); a conf of the bracket mode is refused unless ALLOW_BRACKET_CONF=1,
-# for an archive that is not submitted.
+# NAME packs conf/svcomp27-NAME.json as conf/svcomp27.json, with the components
+# of tools-pool.txt that it runs (scripts/svcomp-dist.sh). The fm-tools entry
+# (FMTOOLS_ENTRY) must then list those components' required packages too.
 CONF_VARIANT ?=
 export CONF_VARIANT
+# 1 accepts a conf of the bracket mode, for an archive that is not submitted.
+# Without it, the packed conf must be a submission conf: every property in the
+# first-verdict mode (scripts/sv-comp/submission-conf.py).
 ALLOW_BRACKET_CONF ?=
 export ALLOW_BRACKET_CONF
 # Further options of `docker run`, for example --cpuset-cpus 0-3.
@@ -29,11 +29,12 @@ DOCKER_RUN_OPTIONS ?=
 
 .PHONY: svcomp integration
 
-# Builds the archive and checks it in the two environments of fm-tools' CI
-# (scripts/sv-comp/Dockerfile): the smoke test in the CI's Ubuntu image with
-# the entry's required_ubuntu_packages installed, then those packages and the
-# smoke test, directly and under runexec, in the competition image. The
-# archive's VERSION names the version the entry's participation names.
+# Builds dist/cooperace.zip and checks it in the two environments of fm-tools'
+# CI (docs/archive.md, scripts/sv-comp/Dockerfile). Check 1 installs the
+# required_ubuntu_packages of the fm-tools entry in the CI's Ubuntu image and
+# runs the smoke test. Check 2 installs nothing in the competition image: the
+# image must have these packages, the smoke test and WitnessLint's self-test
+# must pass, and ./cooperace must solve the smoke test's task under runexec.
 svcomp:
 	python3 scripts/sv-comp/fmtools-entry.py --year $(SVCOMP_YEAR) $(if $(FMTOOLS_ENTRY),--entry '$(FMTOOLS_ENTRY)') dist/fmtools
 	FMTOOLS_VERSION="$$(cat dist/fmtools/version)" ./scripts/svcomp-dist.sh

@@ -4,32 +4,28 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Computes the required_ubuntu_packages of CoOpeRace's fm-tools entry from
-those its components declare.
+"""Computes the required_ubuntu_packages of CoOpeRace's fm-tools entry.
 
-    scripts/sv-comp/required-packages.py [--fm-tools-dir DIR] [--yaml | --why]
-    scripts/sv-comp/required-packages.py [--fm-tools-dir DIR] --check [ENTRY] [--year 2027]
+    scripts/sv-comp/required-packages.py [--tools FILE] [--fm-tools-dir DIR] [--yaml | --why]
+    scripts/sv-comp/required-packages.py [--tools FILE] [--fm-tools-dir DIR] --check [ENTRY] [--year 2027]
 
-The checkers of tools-checkers.txt beside tools.txt (WitnessLint) count as
-components here, with the first version of their DOI
-(download_tools.checker_entry_for).
+They are the packages that the components of the SV-COMP archive declare in
+their own fm-tools entries and those that the archive's own code needs
+(scripts/sv-comp/own-packages.txt). The script prints them one per line,
+without duplicates and sorted as `yq unique` sorts them, the order
+scripts/sv-comp/fmtools-entry.py writes. `--yaml` prints them as the
+`required_ubuntu_packages:` block of a version in data/cooperace.yml, and
+`--why` prints after each package the components (and "own", for
+own-packages.txt) that declare it.
 
-For every component of tools.txt, the components of the SV-COMP archive (not
-those of tools-pool.txt, which are not packed), the script reads its fm-tools
-entry, data/<name>.yml, from the checkout DIR or, without `--fm-tools-dir`,
-from gitlab.com at the commit scripts/download-tools.py reads, and takes the version whose `doi` is
-the DOI that tools.txt names, or, for a component that tools-unlisted.txt
-names with that DOI and whose DOI fm-tools main no longer lists, the version
-of its entry at the commit named there. `--tools` takes another lock file,
-such as the tools.txt of an archive built with a CONF_VARIANT. Of versions sharing a DOI it takes the verifier,
-not the witness validator, as scripts/download-tools.py does (and with that
-script's functions). The version's `required_ubuntu_packages` (none if absent)
-and the packages of scripts/sv-comp/own-packages.txt, which the archive's own
-code needs, make the list. It is printed without duplicates and sorted as
-`yq unique` sorts it, the order scripts/sv-comp/fmtools-entry.py writes, one
-package per line; `--yaml` prints it as the `required_ubuntu_packages:` block
-of a version in data/cooperace.yml, and `--why` prints after each package the
-components (and "own", for own-packages.txt) that declare it.
+The components are those of tools.txt, or of another lock file FILE, such as
+the tools.txt of an archive built with a CONF_VARIANT, and the checkers of
+tools-checkers.txt beside it (WitnessLint). For each, the script reads the
+`required_ubuntu_packages` of the version that scripts/download-tools.py
+installs, which it finds with the functions of that script: in the entry
+data/<name>.yml of the checkout DIR, or of gitlab.com at the commit that
+download-tools.py reads, or, if the entry does not list the DOI, at the commit
+that tools-unlisted.txt names.
 
 The packages are installed into docker.io/ubuntu:26.04 for the archive, and
 the components run inside it. A component version whose
@@ -46,10 +42,10 @@ data/cooperace.yml, by default fmtools-entry.py's. The script prints the
 packages missing from the entry and those the entry lists in addition and
 exits 1 if either is not empty, and exits 0 and says so if they are equal.
 
-Exits 1 with a message on stderr if tools.txt or own-packages.txt cannot be
+Exits 1 with a message on stderr if a lock file or own-packages.txt cannot be
 read, if ENTRY cannot be read or checked_version refuses it, and, naming the
-component, if a component's entry cannot be read or lists no verifier version
-with the DOI of tools.txt.
+component, if a component's entry cannot be read or lists no version with its
+DOI.
 """
 
 from __future__ import annotations
@@ -95,7 +91,7 @@ def component_versions(
     component whose entry cannot be read or lists no such version.
 
     A component of `unlisted` ({name: (doi, commit)}, tools-unlisted.txt)
-    whose entry no longer lists its DOI is read from its entry at that commit,
+    whose entry does not list its DOI is read from its entry at that commit,
     as scripts/download-tools.py does, if the exception names the DOI of
     `wanted`."""
     unlisted = unlisted or {}

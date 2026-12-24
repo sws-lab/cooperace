@@ -8,7 +8,7 @@ version = 1
 # The project's own files are MIT (LICENSE) and copyright University of Tartu,
 # as LICENSE says. The source files of the project carry their header in the
 # file. This file annotates what cannot carry a comment or is better annotated
-# in bulk. The maintainers should confirm the holder and the years.
+# in bulk.
 
 SPDX-PackageName = "CoOpeRace"
 SPDX-PackageDownloadLocation = "https://github.com/sws-lab/cooperace"
@@ -39,13 +39,11 @@ path = [
 SPDX-FileCopyrightText = "2024-2026 University of Tartu"
 SPDX-License-Identifier = "MIT"
 
-# Witnesses that sv-sanitizers, Dartagnan and IKOS-ConC svcomp27 wrote on no-data-race
-# tasks of SV-Benchmarks, and Theta svcomp27's witnesses and output on tasks of
-# several properties, and SAF svcomp27's on tasks of four properties, copied unchanged as
-# fixtures of the unit tests (tests/unit/test_witness_check.py, tests/unit/test_theta.py,
-# tests/unit/test_saf.py), and Dartagnan's witness on
-# goblint-regression/02-base_26-malloc_struct (tests/witnesslint/: as written,
-# and with one waypoint's "action" removed) for the WitnessLint self-test.
+# Witnesses and outputs that components wrote, the fixtures of the unit tests
+# (some with the path of the task rewritten), and the witnesses of WitnessLint's
+# self-test in tests/witnesslint/: Dartagnan's on
+# goblint-regression/02-base_26-malloc_struct, as written and with one
+# waypoint's "action" removed.
 [[annotations]]
 path = ["tests/unit/witnesses/**", "tests/unit/theta-output/**", "tests/unit/saf-output/**",
         "tests/witnesslint/*.witness.yml"]
@@ -95,9 +93,9 @@ path = "tests/integration/c/lp64/*"
 SPDX-FileCopyrightText = "2024-2026 University of Tartu"
 SPDX-License-Identifier = "MIT"
 
-# The bundled BenchExec wheel and the license texts that scripts/download-
-# benchexec.py extracted from it (benchexec-*.whl.license). The wheel is
-# third-party: BenchExec is Apache-2.0, and its license files cover the
+# The bundled BenchExec wheel and the license texts that
+# scripts/download-benchexec.py extracted from it (benchexec-*.whl.license). The
+# wheel is third-party: BenchExec is Apache-2.0, and its license files cover the
 # further licenses listed here. "override" because the .license file beside the
 # wheel holds license texts, not SPDX tags.
 [[annotations]]

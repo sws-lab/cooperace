@@ -4,14 +4,19 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Static checks that a component archive still meets what CoOpeRace assumes
-about it: the files, options and output strings its registry entry
-(src/cooperace/components.py), its tool-info module and tools-options.json rely
-on. Reads the zip (or an unpacked directory); runs nothing from it.
-Usage: archive-static-check.py <component> <zip-or-dir> with <component> one of
-goblint, dartagnan, deagle, sv-sanitizers, ugemcutter, ikos-conc, saf. Prints one
-line per check, "ok", "FAIL" or "warn", and exits 1 on a FAIL (a "warn" does
-not fail). scripts/component-smoke.py runs it on every archive it smokes."""
+"""Checks that a component archive still has what CoOpeRace relies on: the
+files, options and output strings that the component's registry entry
+(src/cooperace/components.py), its tool-info module and tools-options.json
+assume.
+
+    python3 scripts/archive-static-check.py COMPONENT ZIP_OR_DIRECTORY
+
+COMPONENT is one of goblint, dartagnan, deagle, sv-sanitizers, ugemcutter,
+ikos-conc and saf; there are no checks for the others. The script reads the zip
+or the unpacked directory and runs nothing from it. It prints one line per
+check, which begins with "ok", "FAIL" or "warn", and exits 1 if there is a
+"FAIL". scripts/component-smoke.py makes these checks on every archive it
+tests."""
 import re
 import sys
 import zipfile
@@ -60,10 +65,10 @@ def main(component, path):
             grep("deagle", r'print\("FAILED"\)', "prints FAILED (deagle.py: false)")
             grep("deagle", r"--pointer-check", "valid-memsafety: --pointer-check (pointer_dereference. ids)")
             grep("deagle", r"--memory-leak-check", "valid-memsafety: --memory-leak-check (memory-leak. ids)")
-        # 24278298 ships the witness.yml of its smoke test. CoOpeRace collects only the files a
-        # run writes into the overlay of Deagle's directory, so a shipped one never counts
-        # (tests/unit/test_witness_check.py); still worth a line, since a wrapper that stopped
-        # writing witness.yml would leave the shipped file the only one there
+        # An archive may ship the witness.yml of its smoke test, as Zenodo record 24278298 does.
+        # CoOpeRace collects only the files a run writes into the overlay of Deagle's directory, so
+        # a shipped one never counts (tests/unit/test_witness_check.py). It is still worth a
+        # warning: if the wrapper stopped writing witness.yml, it would be the only one there
         checks.append(("no witness.yml shipped in the archive", "witness.yml" not in names, "warn"))
     elif component == "sv-sanitizers":
         if has("sv-sanitizers.py"):
@@ -87,8 +92,8 @@ def main(component, path):
     elif component == "ikos-conc":
         has("bin/svcomp_witness.py")
         if "bin/svcomp_witness.py" in names:
-            # 24225248: bin/svcomp_witness.py is a shell-and-Python shim that runs the module
-            # ikos.svcomp_witness of its bundled Python; the checks then read that module
+            # In Zenodo record 24225248, bin/svcomp_witness.py is a shell-and-Python shim that runs
+            # the module ikos.svcomp_witness of the bundled Python; the checks then read that module
             script = "bin/svcomp_witness.py"
             if re.search(r"^from ikos\.svcomp_witness import main", read(script), re.M):
                 modules = sorted(n for n in names if n.endswith("site-packages/ikos/svcomp_witness.py"))

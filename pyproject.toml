@@ -1,20 +1,21 @@
 # The metadata, dependencies and tool configuration of the project. CoOpeRace
 # is not installed as a package: the launcher `cooperace` runs the package
-# src/cooperace from its checkout (or from the archive, which is a directory).
+# src/cooperace from its checkout or from the unpacked archive.
 [project]
 name = "cooperace"
 version = "0.2"
 requires-python = ">=3.10"
-# What `./cooperace` needs at run time besides the standard library. It imports
-# benchexec.model from the bundled wheel in lib/, and that imports PyYAML; the
+# What `./cooperace` needs at run time besides the standard library: PyYAML,
+# which src/cooperace/witnesses.py and the bundled BenchExec wheel import. The
 # competition image has it as python3-yaml. BenchExec itself is not listed: the
-# bundled wheel is put first on sys.path (src/cooperace/__init__.py).
+# wheel in lib/ is put first on sys.path (src/cooperace/__init__.py).
 dependencies = ["PyYAML"]
 
 [project.optional-dependencies]
-# The helper scripts that download components (scripts/download-tools.py,
-# scripts/download-validators.py) and upload the archive (scripts/sv-comp/
-# upload-zenodo.py). None of them runs in the competition.
+# What the helper scripts need (none of them runs in the competition): fm-tools
+# and PyYAML for scripts/download-tools.py and scripts/download-validators.py,
+# PyYAML for scripts/component-smoke.py and the scripts of scripts/sv-comp/ that
+# read fm-tools entries, and requests for scripts/sv-comp/upload-zenodo.py.
 scripts = ["fm-tools", "requests", "PyYAML"]
 
 [dependency-groups]
@@ -43,6 +44,6 @@ extend-exclude = ["simulator", "optimizer", "derivations"]
 
 [tool.ruff.lint]
 # pycodestyle, pyflakes, import order, bugbear and pyupgrade. Naming (N) is
-# not checked: older names such as processExited and ComponentGroup.markStopped
-# are camelCase, and renaming them alone would change no behaviour.
+# not checked, because some names, such as ComponentGroup.markStopped, are
+# camelCase.
 select = ["E", "F", "W", "I", "B", "UP"]

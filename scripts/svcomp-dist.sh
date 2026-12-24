@@ -9,44 +9,47 @@
 #
 #   FMTOOLS_VERSION=svcomp27 scripts/svcomp-dist.sh
 #
-# The archive holds the tracked files cooperace, src/, conf/, lib/, LICENSE, the
-# GPL texts of LICENSES/, README.md, docs/, THIRD-PARTY-SOURCES.md, tools.txt,
-# tools-options.json and tools-checkers.txt, the smoke-test script and the two
-# files it runs on, and the witnesses of the linter's self-test
-# (tests/witnesslint), as committed except where CONF_VARIANT and WITNESS_MODE
-# replace conf/svcomp27.json, tools.txt and conf/witnesses.json (below); the
-# components that tools.txt names, copied from tools/<name> with their record
-# .doi; and the checkers of tools-checkers.txt (WitnessLint). The components
-# of tools-pool.txt are packed only where CONF_VARIANT runs them. The file VERSION in it holds
-# the fm-tools version name (FMTOOLS_VERSION, or the first argument) and
-# `git describe --always --dirty`, which `cooperace --version` prints.
+# The archive holds:
+#   - as committed: cooperace, src/, conf/, lib/, docs/, README.md, LICENSE,
+#     THIRD-PARTY-SOURCES.md, tools.txt, tools-options.json and
+#     tools-checkers.txt, and the texts of the GPL in LICENSES/;
+#   - smoketest.sh with the property file and the task it runs on, and the files
+#     of WitnessLint's self-test (tests/witnesslint/);
+#   - the components that tools.txt names and the checkers that
+#     tools-checkers.txt names (WitnessLint), copied from tools/<name>/, where
+#     scripts/download-tools.py installs them, with their record .doi;
+#   - VERSION: the fm-tools version name (FMTOOLS_VERSION, or the first
+#     argument) and `git describe --always --dirty`, which `cooperace --version`
+#     prints.
 #
 # conf/svcomp27.json, the conf ./cooperace runs by default, is the one submitted
-# to SV-COMP 2027, and tools.txt names the components it runs.
+# to SV-COMP 2027, and tools.txt names the components it runs. The environment
+# variables WITNESS_MODE and CONF_VARIANT replace some of these files.
 #
 # The script refuses to run while tracked files have uncommitted changes.
 # ALLOW_DIRTY=1 overrides that for development: the archive is then made from
 # the tracked files as they are in the working tree, and its VERSION ends in
 # "-dirty". Never submit such an archive.
 #
-# WITNESS_MODE selects the witness table the archive carries as
-# conf/witnesses.json (conf/README.md, "The witness table"): "default" (or
-# unset) keeps conf/witnesses.json, which accepts a true witness of format 2.0
-# in unreach-call and no-overflow; "strict" packs conf/witness-modes/strict.json
-# in its place, which accepts 2.1 or higher there, as the SV-COMP 2027
-# benchmarks page states, and ends VERSION with "witnesses-strict".
+# WITNESS_MODE selects the witness table that the archive has as
+# conf/witnesses.json (conf/README.md, "The witness table"). "default" (or
+# unset) keeps conf/witnesses.json, which accepts witnesses of format 2.0 for
+# both verdicts in unreach-call and for `true` in no-overflow. "strict" packs
+# conf/witness-modes/strict.json in its place, which requires the later formats
+# there that the SV-COMP 2027 benchmarks page states, and ends VERSION with
+# "witnesses-strict".
 #
-# CONF_VARIANT packs another conf in its place: a name NAME packs
-# conf/svcomp27-NAME.json as conf/svcomp27.json, adds to the archive's
-# tools.txt, and packs, each component of tools-pool.txt that this conf runs and
-# tools.txt lacks, and ends VERSION with "conf-NAME". tools/ must hold those
-# components at the DOI of tools-pool.txt (scripts/download-tools.py --pool).
-# Unset or "default" keeps conf/svcomp27.json.
+# CONF_VARIANT=NAME packs conf/svcomp27-NAME.json as conf/svcomp27.json. Each
+# component of tools-pool.txt that this conf runs and tools.txt lacks is packed
+# too and added to the archive's tools.txt; tools/ must hold it at the DOI of
+# tools-pool.txt (scripts/download-tools.py --pool). VERSION ends with
+# "conf-NAME". Unset or "default" keeps conf/svcomp27.json.
 #
 # The packed conf must be a submission conf (scripts/sv-comp/submission-conf.py:
-# every property in the first-verdict mode, no vetoWindows), so a variant in
-# the bracket mode is refused. ALLOW_BRACKET_CONF=1 builds such an archive, for
-# comparison; its VERSION ends in "bracket-conf". Never submit such an archive.
+# every property in the first-verdict mode without vetoWindows, every component
+# with a limit of its own), so a variant in the bracket mode is refused.
+# ALLOW_BRACKET_CONF=1 builds such an archive, for comparison; its VERSION ends
+# in "bracket-conf". Never submit such an archive.
 
 set -euo pipefail
 

@@ -1,10 +1,11 @@
 # Components of tools.txt and tools-pool.txt whose DOI the fm-tools entries do
-# not list at the commit that scripts/download-tools.py reads, one
-# "<name>: <doi> <fm-tools commit>" line each: the version and options are read
-# from the entry at the commit named here, which must be in the history of the
-# fm-tools checkout given (or is read from gitlab.com).
+# not list at the commit that scripts/download-tools.py reads, because a newer
+# archive has replaced it there. One "<name>: <doi> <fm-tools commit>" line
+# each: the version and options are read from the entry at the commit named
+# here, from gitlab.com or from the checkout given with --fm-tools-dir, whose
+# history must contain the commit.
 #
-# ULTIMATE Automizer 24133222 (0.3.2-dev-f60e54cd9f); fm-tools main registers 24339828
+# ULTIMATE Automizer 0.3.2-dev-f60e54cd9f; the newer archive is 24339828
 uautomizer: 10.5281/zenodo.24133222 b7ccdb13
-# CPAchecker 24218973 (4.2.2-5072-g4453227651); fm-tools main registers 24339049 (4.3)
+# CPAchecker 4.2.2-5072-g4453227651; the newer archive is 24339049 (4.3)
 cpachecker: 10.5281/zenodo.24218973 05bf3109
