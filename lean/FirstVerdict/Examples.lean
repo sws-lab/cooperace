@@ -16,11 +16,12 @@ variable {Tool Task : Type}
 /-! ## Candidate caps -/
 
 /-- The candidate cap of an answer at time `e` with exact rounding: `max(min_cap, ⌈e⌉)`, or
-uncapped (`B`) when that is at least `B - 1` (`core.caps_expressible` without its `- 1e-9`). -/
+uncapped (`B`) when that is at least `B - 1` (`core.caps_expressible`). -/
 def candCap (B minCap : ℤ) (e : ℚ) : ℚ :=
   if B - 1 ≤ max minCap ⌈e⌉ then (B : ℚ) else ((max minCap ⌈e⌉ : ℤ) : ℚ)
 
-/-- `core.caps_expressible` as written: `max(min_cap, ceil(e - 1e-9))`, uncapped from `B - 1`. -/
+/-- A variant that rounds with a tolerance, `max(min_cap, ⌈e - 10⁻⁹⌉)`, uncapped from `B - 1`. It
+does not cover the answers (`candCapPy_not_cover`). -/
 def candCapPy (B minCap : ℤ) (e : ℚ) : ℚ :=
   if B - 1 ≤ max minCap ⌈e - 1 / 10 ^ 9⌉ then (B : ℚ) else ((max minCap ⌈e - 1 / 10 ^ 9⌉ : ℤ) : ℚ)
 
@@ -39,8 +40,9 @@ theorem candCap_cover {B minCap c : ℤ} {e : ℚ} (he : e ≤ c) (hmin : minCap
     exact ⟨heB, le_refl _⟩
   · refine ⟨le_trans (Int.le_ceil e) (by exact_mod_cast le_max_right minCap ⌈e⌉), by exact_mod_cast hm⟩
 
-/-- The code's `- 1e-9` breaks the first half of the cover: an answer at `100 + 1/(2·10⁹)` gets the
-candidate cap 100, below its own time (`core.Instance.caps`, hence `fastcore` too). -/
+/-- The tolerance breaks the first half of `candCap_cover`: an answer at `100 + 1/(2·10⁹)` gets the
+candidate cap 100, below its own time. The Python code therefore rounds whole ticks up exactly
+(`core._cap_of_ticks`). -/
 theorem candCapPy_not_cover : candCapPy 870 15 (100 + 1 / (2 * 10 ^ 9)) < 100 + 1 / (2 * 10 ^ 9) := by
   decide +kernel
 
@@ -159,7 +161,8 @@ inductive T2
   | z
   deriving DecidableEq, Repr
 
-/-- Today's bug in miniature. Tool `a`: task 0 correct (+1) at 10 s, task 1 wrong (−16) at 1 s,
+/-- An instance on which leaving out a tool without a positive accepted answer costs points
+(`buggy_restriction`). Tool `a`: task 0 correct (+1) at 10 s, task 1 wrong (−16) at 1 s,
 both `false`. Tool `z`: no answer on task 0, an unconfirmed correct `false` (0 points) at 1 s on
 task 1. `z` has no positive accepted answer. -/
 def bugM : Model T2 ℕ
@@ -170,7 +173,7 @@ def bugM : Model T2 ℕ
 
 def bugOpts : T2 → List Acc := fun _ => [FF]
 
-/-- The restriction as it was: keep a tool only if it has a positive accepted-capable answer. -/
+/-- The unsound restriction: keep a tool only if it has a positive accepted-capable answer. -/
 def buggyKeep (B : ℚ) (tasks : List ℕ) (M : Model T2 ℕ) (U : T2 → Acc) (t : T2) : Bool :=
   tasks.any fun k => (U t).accepts (M t k).verdict && decide ((M t k).time ≤ B) && decide (0 < (M t k).score)
 
@@ -207,8 +210,8 @@ theorem buggy_restriction :
   · intro s hs; simp at hs; rcases hs with rfl | rfl <;> simp [bugOpts]
   · rw [buggy_restrict_drops_z]; exact bug_without_z
 
-/-- Four tasks, two tools, both accepting only `false`. `y = a`: a wrong `false` (−16) at 100 s on
-task 0, a correct one (+2) at 100 s on task 1. `x = z`: nothing on task 0, a `true` (not accepted)
+/-- Four tasks, two tools, both accepting only `false`. Tool `a`: a wrong `false` (−16) at 100 s on
+task 0, a correct one (+2) at 100 s on task 1. Tool `z`: nothing on task 0, a `true` (not accepted)
 at 5 s on task 1, a correct `false` (+1) at 20 s on task 2, a wrong `false` (−16) at 800 s on
 task 3. -/
 def capM : Model T2 ℕ
@@ -222,7 +225,7 @@ def capM : Model T2 ℕ
   | .a, _ => ⟨.none, 1000, 0⟩
 
 /-- Candidate caps as `core.Instance.caps` builds them: the accepted-capable answer times and the
-budget: `x = z`: 20, 800, 870; `y = a`: 100, 870. -/
+budget: 20, 800, 870 for `z` and 100, 870 for `a`. -/
 def capCands : T2 → List ℚ
   | .z => [20, 800, 870]
   | .a => [100, 870]
@@ -233,9 +236,9 @@ theorem cx3 :
     -(([0, 1, 2, 3] : List ℕ).map fun k => burnTask 870 capM (fun _ => FF) [T2.z, T2.a] k).sum = 32 := by
   decide +kernel
 
-/-- **The unqualified cap claim is false**: with `x` capped at 780 s (between its answer times 20 and
-800) the schedule `x, y` is worth 3: on task 0 `x` burns 780 s, so `y`'s wrong answer lands after
-the budget, and task 3's wrong answer of `x` is not reached; every schedule over the candidate caps
+/-- **The unqualified cap claim is false**: with `z` capped at 780 s (between its answer times 20 and
+800) the schedule `z, a` is worth 3: on task 0 `z` uses up 780 s, so `a`'s wrong answer comes after
+the budget, and task 3's wrong answer of `z` is not reached; every schedule over the candidate caps
 is worth at most 1. The gap 2 is within the bound `-Σ_k burnTask = 32` of `value_weak_burn`. -/
 theorem cap_counterexample :
     value 870 [0, 1, 2, 3] capM [⟨.z, 780, FF⟩, ⟨.a, 870, FF⟩] = 3 ∧
@@ -248,8 +251,8 @@ theorem cap_counterexample_all (σ : List (Step T2)) (hV : Valid [T2.z, T2.a] bu
   cap_counterexample.2.1 ▸ value_le_optC hV hc
 
 /-- **The oracle of the outer search needs a slowest model.** Two models with swapped times: the
-schedule `[a]` scores 1 in both, but no answer fits the budget in *every* model, so the code's
-oracle (`posAll`) is 0. -/
+schedule `[a]` scores 1 in both, but no answer fits the budget in *every* model, so the oracle
+(`oracleAll`) is 0. -/
 def orM : Fin 2 → Model T2 ℕ
   | 0, _, 0 => ⟨.ff, 1, 1⟩
   | 0, _, _ => ⟨.ff, 100, 1⟩

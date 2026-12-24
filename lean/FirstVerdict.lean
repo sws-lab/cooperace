@@ -3,15 +3,17 @@ import FirstVerdict.Examples
 /-!
 # FirstVerdict: the first-verdict schedule model and the claims its optimizers rely on
 
-Formalizes the model of CoOpeRace's `fvlib.py` (`evaluate`) as used by
-the exact optimizer `core.py`, its fast twin `fastcore.py` and the
-portfolio search `portfolio.py`, and proves the facts those algorithms use. Namespace
-`FirstVerdict`; no `sorry`; the axioms are `propext`, `Classical.choice`, `Quot.sound`
-(see the `#print axioms` lines below). Concrete instances are checked with `decide +kernel`.
+Formalizes how a schedule of CoOpeRace's components (here: tools) runs and what it scores, as
+`evaluate` in `optimizer/fvlib.py` and `optimizer/core.py` computes it, and proves the facts that the
+Python searches use: the exact optimizer `core.py`, its faster twin `fastcore.py` and the portfolio
+search `portfolio.py`. The optimizer written in Lean is in `Exec/`, its proofs are in `ExecProof/`
+(see `README.md`). Namespace `FirstVerdict`; no `sorry`; the axioms are `propext`,
+`Classical.choice`, `Quot.sound` (see the `#print axioms` lines below). Concrete instances are
+checked with `decide +kernel`.
 
 ## Model (`Model.lean`)
 
-Per task and timing model, a tool's row is `(verdict ∈ {tt, ff, none}, time, score)`; `time` is
+Per task and time model, a tool's row is `(verdict ∈ {tt, ff, none}, time, score)`; `time` is
 the code's `1 + slack · cpu` (its `inf` is any time above every cap and above `B`). A step is
 `(tool, cap, accepted verdicts)`; `none` is never accepted. On one task a step is `ok` when its
 verdict is accepted and `time ≤ cap`, and takes `min time cap`. `runS B el` runs the steps from
@@ -21,10 +23,11 @@ over a nonempty family of models (the robust objective).
 Choices made by the code and kept here: an accepted answer exactly at the budget (`el + e = B`)
 counts; a task is alive only while `el < B` (strict); an accepted answer within its cap that does
 not fit the budget ends the task with 0 (it adds `e`, so `el > B`); a tie between equal values is
-no part of the model. Times and caps are rationals here; the code uses floats (see `optimizer/PROOFS.md`).
+no part of the model. Times and caps are rationals here; `core.py` and `fastcore.py` compute with
+whole ticks of 10 ns, so their sums and comparisons are exact, and `fvlib.py` uses floats.
 
 * `pyEval_eq`, `pyValue_eq`: a line-by-line transcription of `fvlib.evaluate` (vector state
-  `el, dec, pts`) gives exactly `runS`'s points on every task.
+  `el, dec, pts`; without the additive time model) gives exactly `runS`'s points on every task.
 
 ## Order independence (`Order.lean`; hypothesis: times and caps ≥ 0)
 
@@ -50,9 +53,10 @@ no part of the model. Times and caps are rationals here; the code uses floats (s
 * `score_eq_zero_of_irrelevant`: a task on which no `rest` tool has a fitting accepted answer with
   a nonzero score contributes 0 to every completion (`fastcore`'s task compaction).
 * `oracle_bound`: one model, `value σ ≤ Σ_k max_{t ∈ S} pos t k 0` for every schedule over `S`.
-* `oracle_bound_robust`: the code's oracle (an answer counts only if it fits in *every* model)
-  bounds `rvalue` if some model is slowest (an answer accepted and within `B` there is so in every
-  model) and scores agree across models. `oracle_all_needs_slowest`: false without a slowest model.
+* `oracle_bound_robust`: the oracle that counts an answer only if it fits in *every* model bounds
+  `rvalue` if some model is slowest (an answer accepted and within `B` there is so in every model)
+  and scores agree across models. `oracle_all_needs_slowest`: false without a slowest model
+  (`portfolio.py` checks that there is one).
 
 ## Weakening, caps, restriction, dominance (`Weaken.lean`, `Examples.lean`)
 
@@ -65,9 +69,10 @@ no part of the model. Times and caps are rationals here; the code uses floats (s
 * `cap_theorem`: lowering every cap to a value that keeps the accepted answers within it, or
   dropping a step with none, gives `rvalue σ ≤ rvalue σ' + W`; `candCap_cover`: for an
   expressible cap `c` (integer in `[minCap, B-2]`, or `B`) and an answer at `e ≤ c`, `e ≤ max(minCap,
-  ⌈e⌉) ≤ c` (or `B`). So the optimum over all expressible caps exceeds the candidate optimum by at
-  most `W`. `cap_counterexample`: without `W` false (3 against 1, `W = 32`).
-  `candCapPy_not_cover`: the code's `ceil(e - 1e-9)` gives 100 for `e = 100 + 5·10⁻¹⁰`.
+  ⌈e⌉) ≤ c` (or `B`). Together, though not stated as one theorem: the optimum over all expressible
+  caps exceeds the optimum over the candidate caps by at most `W`. `cap_counterexample`: without `W`
+  false (3 against 1, `W = 32`). `candCapPy_not_cover`: rounding with a tolerance, `⌈e - 10⁻⁹⌉`,
+  can give a cap below the answer time (100 for `e = 100 + 5·10⁻¹⁰`).
 * `value_remove_tool` (restriction, true form): dropping the steps of a tool `t` with no accepted
   positive answer does not lower the value if no other tool of `S` has an accepted-capable answer
   with a negative score within `B` (otherwise the loss is ≤ `W` of the others).
@@ -75,10 +80,10 @@ no part of the model. Times and caps are rationals here; the code uses floats (s
   optimum from ≥ 1 to ≤ 0 (over all caps). `valid_restrict_iff`: dropping tools with no option is
   exact. `Valid.mono`: schedules over `S` are schedules over `T ⊇ S` (monotonicity).
 * `decomposition`: with weights ≥ 0, per-property optimal schedules form an optimal joint choice.
-* `cap_dominance` (`fastcore._keep`): `(t, c₁, a)` is at least as good as `(t, c₂, a)`, `c₁ ≤ c₂`,
-  for every completion over `rest`, if on every running task the answers of `t` in `(c₁, c₂]` that
-  would decide score ≤ 0 and, where `t` runs past `c₁` with `el + c₁ < B`, no `rest` tool has a
-  negative accepted-capable answer fitting from `el + c₁`.
+* `cap_dominance` (`keep` in `fastcore._expand`): `(t, c₁, a)` is at least as good as `(t, c₂, a)`,
+  `c₁ ≤ c₂`, for every completion over `rest`, if on every running task the answers of `t` in
+  `(c₁, c₂]` that would decide score ≤ 0 and, where `t` runs past `c₁` with `el + c₁ < B`, no `rest`
+  tool has a negative accepted-capable answer fitting from `el + c₁`.
 * `mem_allScheds`, `value_le_optC`: the enumeration `allScheds` contains every valid schedule with
   caps from the given lists, so `optC` bounds them all.
 -/

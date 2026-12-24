@@ -13,8 +13,9 @@ import FirstVerdict.ExecProof.Fast
   model covers the prefix, from `futureV_perm`), kept sound by the invariant `TTInv`.
 * The search runs the fast layer (`ExecProof/Fast.lean`: tables, bucket sweep, carried values per
   model); under `Prep` it is the specification (`cmpT_eq`, `evalKidsB_eq`, `kidStepT_eq`).
-* `dfs_spec`: the branch and bound keeps an attained incumbent and a sound table and, when it reports
-  `complete`, every completion of the prefix is at most `max incumbent L`.
+* `dfs_spec`: the branch and bound keeps an attained incumbent and a sound table, and every completion
+  of the prefix is at most `max (max incumbent L) openB`. If it reports `complete`, `openB` is as
+  before.
 * `solveBB_spec`, `refOpt_spec` (integer objective) and `solveBB_correct`, `refOpt_correct` (the
   rational model's `rvalue` over the schedules with the instance's options and caps): the returned
   schedule attains the returned value, and (if `complete`, without early stop) no schedule is better.
@@ -784,7 +785,7 @@ theorem leAll_map {α : Type} {f g : α → ℤ} : ∀ {l : List α}, leAll (l.m
     · exact h.1
     · exact leAll_map h.2 x hx
 
-/-- **The transposition cut** (`tt_cut` through the scaling): an entry with the same steps and at
+/-- **The transposition cut** (`tt_cut` on the integer model): an entry with the same steps and at
 least the values in every model covers the prefix. -/
 theorem tt_cover (hM : 0 < I.nM) {L : ℤ} {inc : Inc} (hT : TTInv I L inc) {σ' : List EStep}
     {vec : List ℤ} (hv : vec ∈ inc.tt.getD (keyOf σ') [])
@@ -894,8 +895,9 @@ theorem dfs_succ (L : ℤ) (maxNodes : ℕ) (stop : ℕ → Bool) (useTT : Bool)
   rfl
 
 /-- **The branch and bound**: from a prefix `σ` with a state representing it (`Rep`) and remaining
-tools `rest`, `dfs` keeps an attained incumbent and a sound table, only raises the incumbent, and, if
-it reports `complete`, every completion of `σ` over `rest` is at most `max incumbent L`. -/
+tools `rest`, `dfs` keeps an attained incumbent and a sound table and only raises the incumbent.
+Every completion of `σ` over `rest` is at most `max (max incumbent L) openB`, and if the search
+reports `complete`, `openB` is as before (`Mono`). -/
 theorem dfs_spec (hM : 0 < I.nM) (hP : Prep I) (L : ℤ) (maxNodes : ℕ) (stop : ℕ → Bool)
     (useTT : Bool) :
     ∀ (fuel : ℕ) (rest : List ℕ) (σ : List EStep) (st : St) (bnd : ℤ) (inc : Inc),

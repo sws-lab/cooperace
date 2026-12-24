@@ -8,12 +8,13 @@ import FirstVerdict.Exec.Near
 Format: the Python optimizer's `optimizer/FORMAT.md`.
 
     fvopt eval INSTANCE.json SCHED.json      values per model and the objective
-    fvopt solve INSTANCE.json [--ref] [--no-tt] [--max-nodes N] [--time-limit-ms T] [--target U]
-                [--seed SCHED.json]... [--near REF.json --max-changes K]
+    fvopt solve INSTANCE.json [--ref] [--no-tt] [--nowrong] [--max-nodes N] [--time-limit-ms T]
+                [--target U] [--tt-max K] [--seed SCHED.json]... [--near REF.json --max-changes K]
+    fvopt serve INSTANCE.json                one JSON request per line on stdin
 
-With `--near`, `solve` runs `solveNear` (`ExecProof/Near.lean`) and prints `found` (the schedule is within
+With `--near`, `solve` runs `solveNear` (`Exec/Near.lean`) and prints `found` (the schedule is within
 the limit; if not, none was found and `value` is `lowV`). The optimizer's theorems (`ExecProof/Search.lean`,
-`ExecProof/Near.lean`) are about `solveBB`, `solveNear` and `refOpt` on the `Inst`
+`ExecProof/NoWrong.lean`, `ExecProof/Near.lean`) are about `solveBB`, `solveNear` and `refOpt` on the `Inst`
 built here; this file and `Json.lean` (JSON reading, the candidate caps, printing) are not verified.
 -/
 
@@ -25,7 +26,7 @@ def ceilDiv (a b : Nat) : Nat := (a + b - 1) / b
 
 /-- `candCap` in units: `max(minCap, ⌈e⌉)` seconds, or the budget from `B - 1` seconds on. With a cap grid
 `g > 1` (seconds, the optional field `capGrid`), the cap is first rounded up to a multiple of `g` seconds
-(`gridopt.py`'s replacement of `core._cap_of_ticks`). -/
+(as `derivations/svcomp27/gridopt.py` does for the Python engines). -/
 def candN (u Bs minCap e : Nat) (g : Nat := 1) : Nat :=
   let c0 := max (minCap * u) (ceilDiv e u * u)
   let c := if g ≤ 1 then c0 else ceilDiv c0 (g * u) * (g * u)
@@ -178,8 +179,8 @@ unsafe def nowMsImpl (n : Nat) : Nat := unsafeBaseIO (do let t ← IO.monoMsNow;
 def jsonOpt {α} [From α] (j : J) (k : String) : Option α := field? j k
 
 /-- `fvopt serve INSTANCE.json`: read the instance once, then answer one JSON request per input line
-`{"tools": [i...], "seeds": [sched...], "target": U, "timeMs": T, "maxNodes": N, "tt": b}` with one
-output line as `solve` prints it. -/
+`{"tools": [i...], "seeds": [sched...], "target": U, "timeMs": T, "maxNodes": N, "tt": b,
+"nowrong": b}` with one output line as `solve` prints it. -/
 partial def serveLoop (I : Inst) (stdin stdout : IO.FS.Stream) : IO Unit := do
   let line ← stdin.getLine
   if line.isEmpty then return

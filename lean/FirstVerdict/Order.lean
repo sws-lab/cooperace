@@ -225,8 +225,9 @@ theorem futureV_perm (M : Model Tool Task) {σ σ' : List (Step Tool)} (hp : σ.
   intro k _
   exact future_perm (acts_perm M k hp) (acts_nonneg (hT · k) hC) _
 
-/-- **Transposition-table cut** (`core.solve`, `fastcore.solve`: key `frozenset(prefix)`, cut when
-an earlier entry `p` has `p ≥ g - eps` in every model). If `σ'` is a permutation of `σ` and in every
+/-- **Transposition-table cut** (`core.solve`, `fastcore.solve`: the key is the set of the steps,
+and under a change limit also the order of the reference's tools (`core._tt_key`); cut when an
+earlier entry `p` has `p ≥ g - eps` in every model). If `σ'` is a permutation of `σ` and in every
 model `value σ' ≤ value σ + ε`, then every completion of `σ'` is worth at most `ε` more than the
 same completion of `σ`, for the robust objective. -/
 theorem tt_cut {n : ℕ} (Ms : Fin (n + 1) → Model Tool Task) {σ σ' : List (Step Tool)}

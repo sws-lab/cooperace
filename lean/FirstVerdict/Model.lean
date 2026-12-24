@@ -8,7 +8,7 @@ import Mathlib.Data.List.Perm.Basic
 
 See `FirstVerdict.lean` for the statements in words. This file holds the definitions:
 rows, steps, the per-task run `runS` (recursive form, used in the proofs), the line-by-line
-transcription `pyEval` of `fvlib.evaluate` / `core.evaluate`, and the proof `pyEval_pts` that both
+transcription `pyEval` of `fvlib.evaluate` / `core.evaluate`, and the proof `pyEval_eq` that both
 give the same points on every task.
 -/
 
@@ -21,7 +21,7 @@ inductive Verdict
   | none
   deriving DecidableEq, Repr
 
-/-- One pre-run row of a tool on a task in one timing model: verdict, time `1 + slack * cpu`
+/-- One pre-run row of a tool on a task in one time model: verdict, time `1 + slack * cpu`
 (the code's `inf` is encoded by any time above every cap and above `B`), and score. -/
 structure Row where
   verdict : Verdict
@@ -87,7 +87,7 @@ def Out.pts (o : Out) : ℚ := o.ptsD 0
 /-- Points on one task from elapsed time `el`. -/
 def score (B el : ℚ) (xs : List Act) : ℚ := (runS B el xs).pts
 
-/-- A timing model: the row of every tool on every task. -/
+/-- A time model: the row of every tool on every task. -/
 abbrev Model (Tool Task : Type) := Tool → Task → Row
 
 variable {Tool Task : Type}
@@ -106,7 +106,7 @@ def rvalue {n : ℕ} (B : ℚ) (tasks : List Task) (Ms : Fin (n + 1) → Model T
 
 /-! ## The code's arithmetic, transcribed
 
-`fvlib.evaluate` (and `core.evaluate`) on one task:
+`fvlib.evaluate` (and `core.evaluate`) on one task, without the terms of the additive time model:
 ```
 act = ~dec & (el < B)
 ok  = act & isin(A[i], acc) & (e <= cap) & (el + e <= B)

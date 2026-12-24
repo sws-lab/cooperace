@@ -368,7 +368,7 @@ theorem Valid.mono {S T : List Tool} {opts : Tool → List Acc} {σ : List (Step
     (h : Valid S opts σ) (hST : ∀ t ∈ S, t ∈ T) : Valid T opts σ :=
   ⟨fun s hs => ⟨hST _ (h.1 s hs).1, (h.1 s hs).2⟩, h.2⟩
 
-/-- **Exact restriction** (`portfolio.Evaluator.restrict` as of 18:48): a schedule over `S` uses only
+/-- **Exact restriction** (`portfolio.Evaluator.restrict`): a schedule over `S` uses only
 tools with at least one option, so the schedules over `S` and over `S.filter (opts · ≠ [])` are the
 same. -/
 theorem valid_restrict_iff [DecidableEq Tool] {S : List Tool} {opts : Tool → List Acc}
@@ -403,8 +403,8 @@ theorem oracle_bound {B : ℚ} {M : Model Tool Task} {tasks : List Task} {U : To
     · simp [acts, runS, h, ubTask_nonneg]
   linarith
 
-/-- `portfolio.oracle_rows`: the positive score of an accepted answer that fits the budget in
-*every* model. -/
+/-- The positive score of an accepted answer that fits the budget in *every* model
+(`portfolio.Evaluator.oracle_rows`, which looks at the slowest model). -/
 def posAll {n : ℕ} (B : ℚ) (Ms : Fin (n + 1) → Model Tool Task) (U : Tool → Acc) (t : Tool)
     (k : Task) : ℚ :=
   if (∀ m, (U t).accepts (Ms m t k).verdict = true ∧ (Ms m t k).time ≤ B) ∧ 0 < (Ms 0 t k).score
@@ -463,7 +463,7 @@ theorem decomposition {P Sch : Type} (props : List P) (w : P → ℚ) (hw : ∀ 
   intro p hp
   exact mul_le_mul_of_nonneg_left (hbest p hp _ (hσ p hp)) (hw p hp)
 
-/-! ## Cap dominance (`fastcore._keep`) -/
+/-! ## Cap dominance (`keep` in `fastcore._expand`) -/
 
 /-- **Cap dominance**, one model. At a node with prefix `σ`, compare the child steps
 `(t, c₁, a)` and `(t, c₂, a)` with `c₁ ≤ c₂`, followed by any completion `τ` over `rest`.

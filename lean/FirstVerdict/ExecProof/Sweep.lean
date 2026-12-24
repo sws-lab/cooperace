@@ -3,11 +3,12 @@ import FirstVerdict.ExecProof.Scale
 /-!
 # The sweep computes the children's sums
 
-`evalKidsF` (the search's children before the bucket sweep of `ExecProof/Fast.lean`) computes, per
-tool option and model, the value gains and child bounds of all caps in one pass over the decidable
-tasks sorted by time (`sweep`); `evalKidsF_eq`: it returns exactly the list `evalKids`, which sums
-over the running tasks once per child. Lemmas used by the bucket sweep's proof: `hval_events`,
-`sum_flatMap_ite`, `colZip_map`, `minZip_map`, `zip_map_self`, `sortCaps_pairwise`.
+`evalKidsF` computes the children of a node by sorted sweeps: per tool option and model, the value
+gains and child bounds of all caps in one pass over the decidable tasks sorted by time (`sweep`).
+`evalKidsF_eq`: it returns exactly the list `evalKids`, which sums over the running tasks once per
+child. The search runs the bucket sweep of `ExecProof/Fast.lean` instead, whose proof uses these
+lemmas of this file: `hval_events`, `sum_flatMap_ite`, `sumBy_eq'`, `colZip_map`, `minZip_map`,
+`zip_map_self`, `sortCaps_pairwise`.
 -/
 
 namespace FirstVerdict.Exec
@@ -259,7 +260,7 @@ theorem colZip_map {α β : Type} (F : α → β → ℤ) (cs : List β) :
     rw [ih, List.zipWith_map, List.zipWith_self]
 
 /-- **The sweep is the specification**: on a nonempty state with distinct remaining tools,
-`evalKidsF` is `evalKids` (values, child bounds, dominators). -/
+`evalKidsS` is `evalKids` (values, child bounds, dominators). -/
 theorem evalKidsS_eq {st : St} (hst : st ≠ []) {rest : List ℕ} (hn : rest.Nodup) :
     evalKidsS I st rest = evalKids I st rest := by
   unfold evalKidsS evalKids
@@ -281,7 +282,7 @@ theorem evalKidsS_eq {st : St} (hst : st ≠ []) {rest : List ℕ} (hn : rest.No
     List.zip_map', zip_map_self, zip_map_self, List.zip_map_left, List.map_map]
   rfl
 
-/-! ## Without sorting in the search -/
+/-! ## The sweep with fixed time orders -/
 
 theorem timeOrder_perm (m t : ℕ) : (timeOrder I m t).Perm (List.range I.nK) := List.mergeSort_perm _ _
 
@@ -474,8 +475,9 @@ theorem perNew_eq (hA : I.ords = mkOrds I) (rest' : List ℕ) (t : ℕ) (a : Acc
     sweep_perm hc (hgp.map _) (by rw [List.pairwise_map]; exact hgs)
       (by rw [List.pairwise_map]; exact sortKey_pairwise _)]
 
-/-- **The search's children are the specification's**: on a nonempty state with distinct remaining
-tools and running lists ordered by task (as every reachable state), `evalKidsF` is `evalKids`. -/
+/-- **The sweep with fixed time orders is the specification**: on a nonempty state with distinct
+remaining tools and running lists ordered by task (as every reachable state), `evalKidsF` is
+`evalKids`. -/
 theorem evalKidsF_eq (hA : I.ords = mkOrds I) {st : St} (hst : st ≠ []) {rest : List ℕ}
     (hn : rest.Nodup) (hk : ∀ x ∈ st, (∀ p ∈ x.run, p.1 < I.nK) ∧ x.run.Pairwise (fun a b => a.1 < b.1)) :
     evalKidsF I st rest = evalKids I st rest := by

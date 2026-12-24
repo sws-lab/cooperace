@@ -51,9 +51,9 @@ structure Inst where
   caps : Array (List Nat)
   /-- Most keys kept in the transposition table (bounds its memory). -/
   ttMax : Nat
-  /-- Per model and tool, the tasks in order of answer time (`mkOrds`; read only by `ordOf` in the
-  earlier sweep `evalKidsF`, which the search no longer runs; `ordOf` falls back to sorting when an
-  entry does not fit). -/
+  /-- Per model and tool, the tasks in order of answer time (`mkOrds`). Only the sorted sweep
+  `evalKidsF` reads them, through `ordOf`, which sorts when an entry does not fit. The search does
+  not run that sweep, and `fvopt` leaves this field empty. -/
   ords : Array (Nat × Nat × List Nat)
   /-- Per tool and task (`t * nK + k`, aligned with `scoreA`): the row's answer is right (or there is
   no answer). -/
@@ -298,8 +298,10 @@ def colZip : List (List Int) → List (List Int)
 /-- Caps in ascending order. -/
 def sortCaps (l : List Nat) : List Nat := l.mergeSort fun a b => decide (a ≤ b)
 
-/-- All children of a node with remaining tools `rest`, with their value and child bound: the
-specification (one sum over the running tasks per child; the search uses `evalKidsB`). -/
+/-- The value of the child that step `s` adds to a node with remaining tools `rest`. This function,
+`kidCb` (child bound), `kidCnt` (positive decisions per model) and `kidDoms` (dominating caps) are
+the specification of the children, listed by `evalKids`: one sum over the running tasks per child.
+The search computes the same children with `evalKidsB`. -/
 def kidVal (I : Inst) (st : St) (rest : List Nat) (s : EStep) : Int :=
   minL (st.map fun x => x.g + gainAux I x.m s (mkAux I x.m (rest.erase s.tool) x.run))
 
@@ -318,8 +320,10 @@ def evalKids (I : Inst) (st : St) (rest : List Nat) : List (EStep × Int × Int 
     ((sortCaps (I.capsOf t)).zip (kidDoms I st rest t a)).map fun p =>
       (⟨t, a, p.1⟩, kidVal I st rest ⟨t, a, p.1⟩, kidCb I st rest ⟨t, a, p.1⟩, p.2)
 
-/-! ### The sorted sweep over the caps (`evalKidsF = evalKids`, `ExecProof/Sweep.lean`; superseded in the
-search by the bucket sweep `evalKidsB`) -/
+/-! ### The sorted sweep over the caps (`evalKidsF = evalKids`, `ExecProof/Sweep.lean`)
+
+The search does not run it. It runs the bucket sweep `evalKidsB` below, whose proof uses `cbEvents`,
+`minZip` and lemmas of `ExecProof/Sweep.lean`. -/
 
 /-- `acc` plus the weights of the leading items with key `≤ c`, and the remaining items (no
 intermediate list). -/
@@ -360,7 +364,7 @@ def minZip : List (List Int) → List Int
   | l :: l' :: ls => List.zipWith min l (minZip (l' :: ls))
 
 /-- `evalKids` with the per-cap sums computed by one sweep per tool option and model, sorting the
-items each time (the intermediate step of the proof of `evalKidsF`). -/
+items each time (the intermediate step of the proof of `evalKidsF_eq`). -/
 def evalKidsS (I : Inst) (st : St) (rest : List Nat) : List (EStep × Int × Int × Option Nat) :=
   let pcs := st.map fun x => (x, posCache I x.m rest x.run)
   let ncs := st.map fun x => (x, negCache I x.m rest x.run)
@@ -380,7 +384,7 @@ def evalKidsS (I : Inst) (st : St) (rest : List Nat) : List (EStep × Int × Int
       ((cs.zip ((minZip (per.map (·.1))).zip (minZip (per.map (·.2.1))))).zip ds).map
         fun p => (⟨t, a, p.1.1⟩, p.1.2.1, p.1.2.2, p.2)
 
-/-! ### Without sorting in the search: fixed time orders and a lookup per node -/
+/-! ### The sorted sweep with fixed time orders and a lookup per node -/
 
 /-- Tasks in the order of the answer time of tool `t` in model `m`. -/
 def timeOrder (I : Inst) (m t : Nat) : List Nat :=
@@ -431,8 +435,8 @@ def perNew (I : Inst) (rest' : List Nat) (t : Nat) (a : AccB) (cs : List Nat)
    (sweep cs (k1.merge k2 fun x y => decide (x.1 ≤ y.1)) (sumBy auxT (·.2.2))).map (q.1.g + ·),
    sweep cs (gs.map fun d => (d.1, if 0 < d.2 then 1 else 0)) 0)
 
-/-- `evalKids` without sorting in the search (`evalKidsF_eq`; the search ran it before `evalKidsB`): one sort by elapsed time
-per model and node. -/
+/-- `evalKids` by sorted sweeps that sort the tasks only once per model and node, by elapsed time
+(`evalKidsF_eq`). The search runs `evalKidsB` instead. -/
 def evalKidsF (I : Inst) (st : St) (rest : List Nat) : List (EStep × Int × Int × Option Nat) :=
   let pcs := st.map fun x => (x, posCache I x.m rest x.run)
   let lks := pcs.map fun q => (q.1, q.2, lookOf I.nK q.2, byEl q.2)
@@ -662,9 +666,9 @@ def evalKidsB (I : Inst) (st : St) (rest : List Nat) : List (Kid × List Int) :=
 
 /-! ## The branch and bound -/
 
-/-- Incumbent: value, schedule, expanded nodes, whether nothing was skipped for the node limit, and
-the transposition table (key: a prefix sorted by tool; entries: per-model values of explored
-prefixes with that set of steps). -/
+/-- Incumbent: value, schedule, expanded nodes, whether nothing was skipped because of the stop
+request or node limit, and the transposition table (key: a prefix sorted by tool; entries:
+per-model values of explored prefixes with that set of steps). -/
 structure Inc where
   v : Int
   sched : List EStep

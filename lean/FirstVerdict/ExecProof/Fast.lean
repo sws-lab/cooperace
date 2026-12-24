@@ -5,7 +5,7 @@ import FirstVerdict.ExecProof.Sweep
 
 The search (`dfs`) runs `cmpT`, `evalKidsB` and `kidStepT`, which read bound thresholds from the
 instance's tables and compute the per-cap sums by a bucket sweep. Under `Prep I` (the tables are
-`mkTab I`, as `solveCore`'s callers `solveOrd` and `solveBB` ensure):
+`mkTab I`; `solveBB` and `solveNear` compute them with `withTab`):
 
 * `cmpT_eq`: `cmpT` is `cmp`;
 * `evalKidsB_eq`: `evalKidsB` is `evalKids`, each child paired with its values per model
