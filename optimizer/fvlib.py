@@ -90,7 +90,13 @@ def check_rows(allconc, tools, U, allow_partial) -> dict:
 
 
 def calls(svb, tasks, funcs) -> dict:
-    return {t: (S.called_functions(Path(svb), t, set(funcs)) or set()) for t in tasks}
+    """{task: the functions of `funcs` that its program calls}, empty for a program that cannot be read."""
+    found = {t: S.called_functions(Path(svb), t, set(funcs)) for t in tasks}
+    unread = sum(c is None for c in found.values())
+    if unread:
+        print(f"warning: {unread} of {len(found)} programs cannot be read below {svb} (COOPERACE_SVB; needs PyYAML): "
+              "no guard is applied to them", file=sys.stderr)
+    return {t: c or set() for t, c in found.items()}
 
 
 def matrices(table: Path, tools, freeze, svb, guards: dict | None, names: dict) -> dict:

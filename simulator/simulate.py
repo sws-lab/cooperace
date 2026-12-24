@@ -100,6 +100,9 @@ def parse_strategy(s: dict) -> dict:
 
 def load_conf(path) -> dict:
     conf = json.loads(Path(path).read_text())
+    if any(s.get("firstVerdict") for s in conf["properties"].values()):
+        print(f"warning: {path} is a conf of the first-verdict mode, which is not modeled: it is simulated by the rules "
+              "of the bracket mode", file=sys.stderr)
     return {p: parse_strategy(s) for p, s in conf["properties"].items()}
 
 
