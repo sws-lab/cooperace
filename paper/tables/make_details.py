@@ -129,10 +129,11 @@ def b_coalitions() -> str:
     distinct = [r for r in coal if r["property"] == "no-data-race" or not int(r["mask"]) & ikos]
     assert all(r["closed"] == "True" for r in coal)
     secs = sum(Decimal(r["fit_seconds"]) for r in distinct)
-    return (f"`data/paper-numbers/rq3-coalitions.tsv` holds every coalition of every property, {len(coal)} rows, "
-            f"each the value of a search that closed (its bound equals its value). Outside no-data-race a "
-            f"coalition with IKOS-ConC is a copy of the one without it, so {len(distinct)} searches are distinct; "
-            f"together they took {f1(secs)} s.")
+    return (f"`data/paper-numbers/rq3-coalitions.tsv` holds these values in {len(coal)} rows. The empty coalition\n"
+            f"and, outside no-data-race, IKOS-ConC alone have no row, because their value is 0. IKOS-ConC entered\n"
+            f"only no-data-race, so in the other properties a coalition with it has the value of the coalition\n"
+            f"without it. This leaves {len(distinct)} different searches. All were exhaustive, and together they "
+            f"took {f1(secs)} s.")
 
 
 def b_example() -> str:
@@ -156,15 +157,16 @@ def b_example() -> str:
     idx = next(r["index"] for r in interaction_rows()
                if r["game"] == "scheduled" and r["property"] == p and {r["i"], r["j"]} == {a, b})
     rr = [str(int(Decimal(raw[m]))) for m in (ma, mb, ma | mb)]
-    return (f"Take only {A} and {B}, the two leaders of the paper's table, in {p} alone. The best schedule of "
-            f"{A} alone scores v({{{A}}}) = {f1(va)}, that of {B} alone v({{{B}}}) = {f1(vb)}, and the best "
-            f"schedule of both v({{{A}, {B}}}) = {f1(vab)} (normalized points; in raw points {rr[0]}, {rr[1]} and "
-            f"{rr[2]}). There are two orders of joining:\n\n{t}\n\nThe two values add up to "
-            f"v({{{A}, {B}}}) = {f1(vab)}. Each component is credited about half of what both score together, much "
-            f"less than what it scores alone, because the two solve mostly the same tasks. The second difference of "
-            f"this pair (next section) is v({{{A}, {B}}}) - v({{{A}}}) - v({{{B}}}) = {f1(d)}: strongly redundant. "
-            f"In the full game of {p}, with the other {len(keys) - 2} components, the pair's interaction index is "
-            f"{f1(idx)}.")
+    return (f"Take only {A} and {B}, the two leaders of the paper's Table 1, and only the property {p}.\n"
+            f"The best schedule of {A} alone scores v({{{A}}}) = {f1(va)} normalized points, that of {B} alone\n"
+            f"v({{{B}}}) = {f1(vb)}, and the best schedule of both v({{{A}, {B}}}) = {f1(vab)}. In raw points\n"
+            f"these are {rr[0]}, {rr[1]} and {rr[2]}. There are two orders of joining:\n\n{t}\n\n"
+            f"The two Shapley values add up to v({{{A}, {B}}}) = {f1(vab)}. Each component is credited with\n"
+            f"about half of what both score together. This is much less than what it scores alone, because the two\n"
+            f"solve mostly the same tasks.\n\n"
+            f"The second difference of this pair, which the next section defines, is\n"
+            f"v({{{A}, {B}}}) - v({{{A}}}) - v({{{B}}}) = {f1(d)}, so the two are strongly redundant. In the full\n"
+            f"game of {p}, with the other {len(keys) - 2} components, the pair's interaction index is {f1(idx)}.")
 
 
 def b_shapley_sum() -> str:
@@ -184,8 +186,8 @@ def b_shapley_sum() -> str:
     rows = [[sh[keys[k]], f1(g[1 << k]), f1(phi[k]), f1(g[full] - g[full & ~(1 << k)])] for k in order]
     rows.append(["sum", "", f1(sum(phi)), ""])
     return (table(["component", "joins first: v({i})", "Shapley value", "joins last: removal cost"], rows)
-            + f"\n\nCategory game (sum of the four property games), {n} components. The Shapley values add up to "
-            f"v(N) = {f1(g[full])}, the score of the best schedule of all {n}.")
+            + f"\n\nThe Shapley values add up to v(N) = {f1(g[full])}, the score of the best schedule of all {n} "
+            f"components.")
 
 
 # The cost model of data/README.md: an answer counts only if its CPU time plus d is within B - c0.
@@ -217,16 +219,17 @@ def b_own() -> str:
         difference = Fraction(row["V_alone"]) - Fraction(row["own_score"])
         assert abs(difference - (unpunished[k] - late[k] - skipped[k])) <= Fraction(2, 100), k   # two decimals stored
     wv, = (r for r in mt.wrong_component_verdicts() if r["tool"] == "ugemcutter")
-    return (f"The first column is not the own score of the paper's Table 1. The own score sums the component's own "
-            f"run on the counted tasks as the organizers scored it; v({{i}}) is the best schedule of the component "
-            f"alone under CoOpeRace's rules, and the two differ for four components. {sh['theta']} loses "
-            f"{f1(late['theta'])} for answers too late for CoOpeRace's budget. {sh['ugemcutter']} gains "
-            f"{f1(unpunished['ugemcutter'])} because its one wrong `true` (in {wv['property']}, at "
-            f"{f1(wv['cputime'])} s) is never accepted, as WitnessLint rejects its witness "
-            f"(`data/lint-rejected.tsv`), and loses {f1(late['ugemcutter'])} for late answers. {sh['deagle']} loses "
-            f"{f1(late['deagle'])} for late answers. {sh['dartagnan']} loses {f1(skipped['dartagnan'])} and "
-            f"{sh['deagle']} {f1(skipped['deagle'])} on programs that call library functions on which CoOpeRace "
-            f"skips them (`data/guarded-calls.tsv`).")
+    return (f"For four components, v({{i}}) differs from the own score in the paper's Table 1. The own score sums\n"
+            f"the points that the organizers gave the component's own run on the counted tasks. v({{i}}) is the score\n"
+            f"of the best schedule that runs only this component, under CoOpeRace's rules:\n\n"
+            f"- {sh['theta']} loses {f1(late['theta'])} points, {sh['ugemcutter']} {f1(late['ugemcutter'])} and "
+            f"{sh['deagle']} {f1(late['deagle'])} for answers that come too late for CoOpeRace's budget.\n"
+            f"- {sh['ugemcutter']} gains {f1(unpunished['ugemcutter'])} points. Its one wrong `true`, in "
+            f"{wv['property']} after {f1(wv['cputime'])} s, is never accepted, because\n  WitnessLint rejects its "
+            f"witness (`data/lint-rejected.tsv`).\n"
+            f"- {sh['dartagnan']} loses {f1(skipped['dartagnan'])} and {sh['deagle']} {f1(skipped['deagle'])} points "
+            f"on programs that call library functions because of which\n  CoOpeRace skips them (`data/guards.tsv`, "
+            f"`data/guarded-calls.tsv`).")
 
 
 def sign_counts() -> dict[str, list[int]]:
@@ -256,9 +259,9 @@ def b_interactions() -> str:
                 for k, name in enumerate(["positive", "zero", "negative"])])
     total = sum(c["all"])
     oracle_max = max(r["max_second_diff"] for r in interaction_rows() if r["game"] == "oracle")
-    return (f"{t}\n\nCounts by sign over the {len(PROPS)} properties times {len(pairs)} pairs, "
-            f"{total} combinations, scheduled game:\n\n{ct}\n\nIn the oracle game the largest second difference "
-            f"over all properties and pairs is {f1(oracle_max)}.")
+    return (f"{t}\n\nThe signs of these indices, for the {total} combinations of {len(PROPS)} properties and "
+            f"{len(pairs)} pairs:\n\n{ct}\n\nIn the oracle game, the largest second difference over all "
+            f"properties and pairs is {f1(oracle_max)}, as the\nargument above predicts.")
 
 
 def b_groups() -> str:
@@ -287,10 +290,10 @@ def b_groups() -> str:
         rows.append([g, dirs] + [str(counted.get((g, p), 0)) for p in PROPS] + [str(sizes[g]), part_of[g],
                      f1(norm_sum(u, "loss_raw")), str(sum(int(u[p]["wrong"]) for p in u))])
     ndirs = sum(len(ds) for ds in GROUPS.values())
-    t = table(["group", "directories"] + PROP_HEAD + ["all", "part", "loss held out alone", "wrong"], rows,
+    t = table(["family", "directories"] + PROP_HEAD + ["all", "part", "loss if held out alone", "wrong verdicts"], rows,
               right=2)
-    return (f"{t}\n\nThe {len(GROUPS)} groups cover {ndirs} directories and all {sum(sizes.values())} counted "
-            f"tasks. Groups with more than {LONG_LIST} directories:\n\n" + "\n".join(long_lists))
+    return (f"{t}\n\nThe {len(GROUPS)} families cover all {ndirs} directories and all {sum(sizes.values())} counted "
+            f"tasks. The families with more than {LONG_LIST} directories\nare:\n\n" + "\n".join(long_lists))
 
 
 def b_parts() -> str:
@@ -312,8 +315,8 @@ def b_parts() -> str:
                        str(sum(int(u[p]["wrong"]) for p in u))])
     rows.append(["all", str(len(GROUPS))] + [str(sum(int(folds[k][p]["cells"]) for k in folds)) for p in PROPS]
                 + [str(sum(sizes.values())), f1(tot_h), f1(tot_o), f1(tot_l), ""])
-    return table(["part", "groups"] + PROP_HEAD + ["all", "held-out score", "opt(F) on the part", "gap", "wrong"],
-                 rows, right=1)
+    return table(["part", "families"] + PROP_HEAD
+                 + ["all", "held-out score", "opt(F) on the part", "gap", "wrong verdicts"], rows, right=1)
 
 
 def heldout_summary() -> dict[str, dict[str, str]]:
@@ -328,24 +331,25 @@ def heldout_summary() -> dict[str, dict[str, str]]:
 def b_summary() -> str:
     s = heldout_summary()
     opt = Decimal(mt.read("paper-numbers/rq3-summary.tsv")[-1]["V_N"])
-    rows = [["five parts by family", f1(s["folds"]["category"]), f1(s["folds"]["gap_category"]),
+    rows = [["five parts of whole families", f1(s["folds"]["category"]), f1(s["folds"]["gap_category"]),
              s["folds"]["wrong"].split(".")[0]],
-            ["random parts of the same sizes, mean of 20 seeds (min and max of the gap)",
+            ["five random parts of the same sizes: mean of 20 seeds (smallest and largest gap)",
              f1(s["rand"]["category"]),
              f"{f1(s['rand']['gap_category'])} ({f1(s['rand_max']['gap_category'])} to "
              f"{f1(s['rand_min']['gap_category'])})", s["rand"]["wrong"].split(".")[0]],
-            ["one group out, 19 units", f1(s["groups"]["category"]), f1(s["groups"]["gap_category"]),
+            ["each of the 19 families alone", f1(s["groups"]["category"]), f1(s["groups"]["gap_category"]),
              s["groups"]["wrong"].split(".")[0]],
-            ["random parts of the 19 groups' sizes, mean of 20 seeds (min and max of the gap)",
+            ["19 random parts of the families' sizes: mean of 20 seeds (smallest and largest gap)",
              f1(s["r19"]["category"]),
              f"{f1(s['r19']['gap_category'])} ({f1(s['r19_max']['gap_category'])} to "
              f"{f1(s['r19_min']['gap_category'])})", s["r19"]["wrong"].split(".")[0]]]
     fam = Decimal(s["folds"]["gap_category"]) - Decimal(s["rand"]["gap_category"])
     share = fam / Decimal(s["folds"]["gap_category"]) * 100
-    return (table(["hold-out scheme", "held-out score", "gap to opt(F)", "wrong"], rows)
-            + f"\n\nThe gap is measured against v(N) = val_F(opt(F)) = {f1(opt)}. Of the gap by family, "
-            f"{f1(fam)} points ({share.quantize(Decimal('1'), rounding=ROUND_HALF_UP)} %) exceed the mean gap with "
-            f"random parts: the price of unseen families rather than unseen tasks.")
+    return (table(["held out", "held-out score", "gap to opt(F)", "wrong verdicts"], rows)
+            + f"\n\nThe gap is what opt(F) scores more on all tasks, where it has v(N) = {f1(opt)} points. For the "
+            f"five parts of whole\nfamilies the gap is {f1(fam)} points larger than the mean for random parts of the "
+            f"same sizes. These points are {share.quantize(Decimal('1'), rounding=ROUND_HALF_UP)}% of the\ngap, the "
+            f"share that the paper attributes to unfamiliar families.")
 
 
 BLOCKS = {
