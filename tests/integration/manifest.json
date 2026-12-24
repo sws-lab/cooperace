@@ -3,13 +3,13 @@
   "repository": "https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks",
   "tag": "svcomp26",
   "commit": "7efe28dd29576b46927b7a34e8f742bd90966a75",
-  "note": "Tasks are copied with their .yml trimmed to the task's property (`property`, no-data-race where it names none); the .yml of an original task is c/<origin>. Licences are those of the task's directory (SPDX header or LICENSE file), texts in c/LICENSES/."
+  "note": "Tasks are copied with their .yml reduced to the task's property (`property`, no-data-race where it names none); `origin` is the .yml of the original task. Licenses are those of the task's directory (SPDX header or LICENSE file), texts in LICENSES/ at the root of this repository."
  },
  "sv_comp_2026_source": "verified and validated result XMLs of Goblint, Dartagnan, ULTIMATE Automizer in C.no-data-race.Concurrency, 2026-01, for the tasks without their own sv_comp_2026_source; cpu_s is CPU time of the component's own run",
  "configurations": {
   "goblint-1s": {
    "conf": "conf/goblint-1s.json",
-   "purpose": "Goblint with a CPU-time limit of 1 s in phase 1, then Dartagnan in phase 2 with a memory limit of 70 % of the run's, on a task where a level of Goblint's portfolio reaches the CPU-time limit: the limit ends that level, the runner gives up the rest, and phase 2 answers."
+   "purpose": "Goblint with a CPU-time limit of 1 s in phase 1, then Dartagnan in phase 2 with a memory limit of 70 % of the run's, on a task on which Goblint reaches the CPU-time limit: the limit ends Goblint, and phase 2 answers."
   }
  },
  "tasks": [
@@ -21,7 +21,7 @@
    "validator": null,
    "origin": "c/goblint-regression/28-race_reach_41-trylock_racefree.yml",
    "license": "MIT",
-   "purpose": "Goblint answers true in 0.1 s; neither Dartagnan nor ULTIMATE Automizer answers, so only a working Goblint can give the verdict.",
+   "purpose": "Goblint answers true in less than 1 s; Dartagnan and ULTIMATE Automizer do not answer. IKOS-ConC, which bracket.json runs beside Goblint, answers true too.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -45,7 +45,7 @@
    "validator": null,
    "origin": "c/pthread-theta/unwind3-100.yml",
    "license": "Apache-2.0",
-   "purpose": "Goblint answers true; the others do not.",
+   "purpose": "Goblint answers true; Dartagnan and ULTIMATE Automizer do not answer. IKOS-ConC, which bracket.json runs beside Goblint, answers true too.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -69,7 +69,7 @@
    "validator": null,
    "origin": "c/goblint-regression/28-race_reach_01-simple_racing.yml",
    "license": "MIT",
-   "purpose": "Goblint answers true; the others do not.",
+   "purpose": "Goblint answers true; Dartagnan and ULTIMATE Automizer do not answer. IKOS-ConC, which bracket.json runs beside Goblint, answers true too.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -93,7 +93,7 @@
    "validator": null,
    "origin": "c/pthread-divine/tls_basic.yml",
    "license": "ISC",
-   "purpose": "Dartagnan answers true; Goblint gives unknown and ULTIMATE Automizer no answer. In bracket IKOS-ConC answers true in phase 1 in 0.4 s, so this is no hand-over task.",
+   "purpose": "Dartagnan answers true; Goblint ends in unknown, and ULTIMATE Automizer gives no answer. With bracket.json, IKOS-ConC answers true in phase 1, so this is no hand-over task.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -117,7 +117,7 @@
    "validator": null,
    "origin": "c/libvsync/bounded_mpmc_check_full.yml",
    "license": "MIT",
-   "purpose": "Dartagnan answers true in 0.6 s (10.6 s in SV-COMP 2026); Goblint ends in unknown and ULTIMATE Automizer runs out of memory. In bracket IKOS-ConC ends in unknown after 0.4 s and Goblint after 5 s, by themselves, and Dartagnan answers true in phase 2, so no phase-1 component reaches a limit and this is no hand-over task (check 8).",
+   "purpose": "Dartagnan answers true; Goblint ends in unknown, and ULTIMATE Automizer runs out of memory. With bracket.json, Goblint and IKOS-ConC end in unknown before they reach their limits, and Dartagnan answers true in phase 2. Since no component of phase 1 reaches a limit, this is no hand-over task (check 8).",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -141,7 +141,7 @@
    "validator": "theta",
    "origin": "c/pthread-divine/ring_1w1r-1.yml",
    "license": "ISC",
-   "purpose": "Dartagnan answers false and Theta's validator confirms its witness (ULTIMATE Automizer's validator reaches the 90 s limit on it); the others give no answer. Goblint ends in unknown after 2.2 s CPU time.",
+   "purpose": "Dartagnan answers false, and Theta's validator confirms its witness (ULTIMATE Automizer's validator reaches its limit of 90 s on it). Goblint ends in unknown. With bracket.json, IKOS-ConC answers false in phase 1.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -165,7 +165,7 @@
    "validator": "uautomizer",
    "origin": "c/goblint-regression/09-regions_01-list_rc.yml",
    "license": "MIT",
-   "purpose": "Dartagnan answers false on a .c task (preprocessed by the component) and ULTIMATE Automizer's validator confirms its witness; Goblint ends in unknown after 0.8 s and ULTIMATE Automizer times out.",
+   "purpose": "Dartagnan answers false on a .c task, which it preprocesses itself; Goblint and IKOS-ConC end in unknown. ULTIMATE Automizer's validator can confirm the witness, but it can also reach its limit of 90 s on it; checks 2 and 4 then fail.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -189,7 +189,7 @@
    "validator": null,
    "origin": "c/ldv-races/race-4_1-thread_local_vars.yml",
    "license": "GPL-2.0",
-   "purpose": "The only task of the category on which ULTIMATE Automizer alone answers true; the heaviest task of the suite (42 s CPU in SV-COMP 2026).",
+   "purpose": "ULTIMATE Automizer answers true in about 40 s of CPU time; Goblint and Dartagnan do not answer.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -213,7 +213,7 @@
    "validator": null,
    "origin": "c/pthread-theta/unwind2-nondet.yml",
    "license": "Apache-2.0",
-   "purpose": "ULTIMATE Automizer answers true, Dartagnan does not; Goblint answers it in its own entry, so a Goblint that works hides ULTIMATE Automizer in a configuration that starts with Goblint.",
+   "purpose": "ULTIMATE Automizer answers true; Dartagnan does not answer. Goblint answers true at once, so in a conf that starts with Goblint this task does not test ULTIMATE Automizer.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -237,7 +237,7 @@
    "validator": "theta",
    "origin": "c/goblint-regression/04-mutex_50-funptr_rc.yml",
    "license": "MIT",
-   "purpose": "ULTIMATE Automizer alone answers false on a .c task (preprocessed by the component) that calls a function through a pointer; Theta's validator confirms its witness.",
+   "purpose": "ULTIMATE Automizer answers false on a .c task, which it preprocesses itself and which calls a function through a pointer. Theta's validator confirms its witness.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -262,7 +262,7 @@
    "validator": "concurrentwitness2test",
    "origin": "c/goblint-regression/04-mutex_21-sound_base.yml",
    "license": "MIT",
-   "purpose": "sv-sanitizers answers false in 0.4 s and ConcurrentWitness2Test confirms its YAML 2.2 witness; Goblint ends in unknown after 0.7 s, and Dartagnan svcomp27 answers false without a witness (it reports an invalid function pointer), which a no-data-race false cannot be delivered without, so in bracket only sv-sanitizers gives the verdict. ULTIMATE Automizer (pool) also answers false alone on this .c task (preprocessed by the component), and ConcurrentWitness2Test confirms its witness too.",
+   "purpose": "sv-sanitizers and ULTIMATE Automizer answer false on this .c task, which they preprocess themselves, and ConcurrentWitness2Test confirms the witness of each. bracket.json has no entry for either of them in no-data-race, so it does not run the task.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -287,7 +287,7 @@
    "validator": "uautomizer",
    "origin": null,
    "license": "MIT (this repository)",
-   "purpose": "A data race only when sizeof(long) == 8: expected false under LP64.  ULTIMATE Automizer answers true if given ILP32, so CoOpeRace must pass the task's data model. ULTIMATE Automizer's validator confirms the witnesses of both owners.",
+   "purpose": "A data race only when sizeof(long) == 8: expected false under LP64. ULTIMATE Automizer answers true if given ILP32, so CoOpeRace must pass the task's data model. ULTIMATE Automizer's validator confirms the witnesses of both owners.",
    "sv_comp_2026": null
   },
   {
@@ -311,7 +311,7 @@
    "validator": "uautomizer",
    "origin": "c/goblint-regression/04-mutex_19-call_by_ptr_rc.yml",
    "license": "MIT",
-   "purpose": "Run by goblint-1s only, a hand-over task (check 8). A level of Goblint's portfolio uses more than 1 s of CPU time, so the 1 s limit ends it (goblint exited with code -24) and the runner gives up the remaining levels; Dartagnan answers false in phase 2 and ULTIMATE Automizer's validator confirms its witness. Goblint's own run needs 54 s to end in unknown, too long for the other configurations.",
+   "purpose": "The hand-over task of goblint-1s (check 8), run by goblint-1s only. Goblint needs more than 1 s of CPU time to end in unknown, so the limit of 1 s ends it first. Dartagnan answers false in phase 2, and ULTIMATE Automizer's validator confirms its witness.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -337,7 +337,7 @@
    "validator": null,
    "origin": "c/libvsync/clhlock.yml",
    "license": "MIT",
-   "purpose": "sv-sanitizers answers false(valid-deref) in 0.4 s; Goblint ends in unknown after 7.9 s and Deagle in unknown after 0.4 s, so in the valid-memsafety strategy only sv-sanitizers gives the verdict. Its witness has one target waypoint and is of format 2.0, which does not pass the check; a valid-memsafety false needs none (demo mode), so CoOpeRace prints the false without a witness. No validator is named: ULTIMATE Automizer svcomp27-violation runs out of memory on the witness (4 GB and 7 GB) and Theta svcomp27-validator reaches 90 s; on the two other tasks where only sv-sanitizers answers (goblint-regression/28-race_reach_86 and 87) Automizer runs out of memory as well and Theta ends in ERROR (frontend failed).",
+   "purpose": "sv-sanitizers answers false(valid-deref) in less than 1 s; Goblint and Deagle end in unknown. Its witness has one target waypoint and format 2.0, which does not count for valid-memsafety. The witness table allows a valid-memsafety false without a witness, so CoOpeRace delivers it without one. With bracket.json, ULTIMATE GemCutter answers false too, in phase 2, and CoOpeRace delivers its witness. No validator is named: ULTIMATE Automizer's svcomp27-violation runs out of memory on the witness of sv-sanitizers (4 GB and 7 GB), and Theta's svcomp27-validator reaches 90 s. On the two other tasks that sv-sanitizers alone answered in SV-COMP 2026 (goblint-regression/28-race_reach_86-lists_racing-deref and 28-race_reach_87-lists_racefree-deref), Automizer runs out of memory as well, and Theta ends in ERROR (frontend failed).",
    "sv_comp_2026": {
     "sv-sanitizers": {
      "answer": "false(valid-deref)",
@@ -367,7 +367,7 @@
    "validator": null,
    "origin": "c/pthread/bigshot_s.yml",
    "license": "Apache-2.0",
-   "purpose": "Deagle answers true in 0.2 s; Goblint ends in unknown after 0.7 s and sv-sanitizers reaches the time limit, so in the valid-memsafety strategy only Deagle gives the verdict. The valid-memsafety hand-over task (check 8): sv-sanitizers ends TIMEOUT at its CPU-time limit of 30 s, and Deagle answers in phase 2. A valid-memsafety true needs no witness.",
+   "purpose": "The valid-memsafety hand-over task of bracket.json (check 8): in phase 1, sv-sanitizers reaches its CPU-time limit of 30 s and Goblint ends in unknown, and Deagle answers true in phase 2. The answer is delivered only after ULTIMATE GemCutter, which could veto it, has ended. GemCutter uses up its 60 s, so the run reaches the suite's limit of 90 s first, and checks 5 and 8 fail unless --timelimit is raised. A valid-memsafety true needs no witness.",
    "sv_comp_2026": {
     "deagle": {
      "answer": "true",
@@ -398,7 +398,7 @@
    "validator": "uautomizer",
    "origin": "c/pthread/singleton.yml",
    "license": "Apache-2.0",
-   "purpose": "Dartagnan answers false(unreach-call) with a YAML 2.2 violation witness that ULTIMATE Automizer's validator confirms; Goblint ends in unknown after 1.0 s. Deagle and ULTIMATE GemCutter answer false too, which bracket does not accept from them in unreach-call (it has no entry for them there), so only Dartagnan gives the verdict.",
+   "purpose": "Dartagnan answers false(unreach-call), and ULTIMATE Automizer's validator confirms its witness; Goblint ends in unknown. sv-sanitizers answers false as well, and bracket.json ranks its answer below Dartagnan's. ULTIMATE GemCutter answers false too, which bracket.json does not accept from it in unreach-call.",
    "sv_comp_2026": {
     "deagle": {
      "answer": "false(unreach-call)",
@@ -428,7 +428,7 @@
    "validator": null,
    "origin": "c/pthread/queue.yml",
    "license": "Apache-2.0",
-   "purpose": "iekke 1.0 answered true in 29 s in SV-COMP 2026, and Goblint, Deagle and Dartagnan reached the time limit. iekke 2.0 ends in unknown here, after 822 s in the SV-COMP 2027 pre-run, so check 2 fails.",
+   "purpose": "iekke 1.0 answered true in 29 s in SV-COMP 2026, where Goblint, Deagle and Dartagnan reached the time limit. iekke 2.0 ends in unknown after more than 800 s, so check 2 fails.",
    "sv_comp_2026": {
     "iekke": {
      "answer": "true",
@@ -458,7 +458,7 @@
    "validator": "uautomizer-correctness",
    "origin": "c/goblint-regression/13-privatized_57-singlethreaded-unlock_true.yml",
    "license": "MIT",
-   "purpose": "Goblint answers true in 0.1 s, in phase 1 of bracket, and an unreach-call true needs a YAML 2.1+ correctness witness: CoOpeRace delivers Goblint's ghost_instrumentation witness of format 2.1, which ULTIMATE Automizer's correctness validator confirms. Goblint alone, without the option witness.yaml.entry-types that CoOpeRace adds, writes a witness WitnessLint rejects (two format versions). ULTIMATE GemCutter, Dartagnan and Deagle also answer true, later.",
+   "purpose": "Goblint answers true in less than 1 s, in phase 1 of bracket.json. A true of unreach-call needs a correctness witness, and ULTIMATE Automizer's correctness validator confirms Goblint's. ULTIMATE GemCutter, Dartagnan and Deagle also answer true. bracket.json prefers GemCutter's witness, so CoOpeRace starts GemCutter in phase 2 to get it.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -488,7 +488,7 @@
    "validator": "ugemcutter-correctness",
    "origin": "c/goblint-regression/06-symbeq_11-equ_nr.yml",
    "license": "MIT",
-   "purpose": "The same for no-overflow: Goblint answers true in 0.2 s, and ULTIMATE GemCutter's correctness validator confirms its ghost_instrumentation witness.",
+   "purpose": "Goblint answers true in less than 1 s, in phase 1 of bracket.json. A true of no-overflow needs a correctness witness, and ULTIMATE GemCutter's correctness validator confirms Goblint's. ULTIMATE GemCutter, Dartagnan and Deagle also answer true. bracket.json prefers GemCutter's witness, so CoOpeRace starts GemCutter in phase 2 to get it.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",
@@ -522,7 +522,7 @@
    "validator": "uautomizer-correctness",
    "origin": "c/goblint-regression/13-privatized_66-mine-W-init_true.yml",
    "license": "MIT",
-   "purpose": "ULTIMATE GemCutter answers true in 18 s with an invariant_set witness that ULTIMATE Automizer's correctness validator confirms. The unreach-call hand-over task (check 8): in bracket Goblint ends in unknown after 0.6 s and sv-sanitizers reaches its CPU-time limit of 30 s in phase 1, and GemCutter answers true in phase 2. Dartagnan and Deagle also answer true, which svcomp27 does not accept from them.",
+   "purpose": "The unreach-call hand-over task of bracket.json (check 8): in phase 1, sv-sanitizers reaches its CPU-time limit of 30 s and Goblint ends in unknown, and ULTIMATE GemCutter answers true in phase 2. ULTIMATE Automizer's correctness validator confirms its witness. Dartagnan also answers true, which bracket.json does not accept from it.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -553,7 +553,7 @@
    "validator": "ugemcutter-correctness",
    "origin": "c/goblint-regression/04-mutex_28-base_nr.yml",
    "license": "MIT",
-   "purpose": "The same for no-overflow: GemCutter answers true, its own correctness validator confirms the witness, and Goblint ends in unknown after 0.8 s.",
+   "purpose": "ULTIMATE GemCutter answers true, and its own correctness validator confirms the witness; Goblint ends in unknown. Deagle also answers true, which bracket.json does not accept from it in no-overflow.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -587,7 +587,7 @@
    "validator": "uautomizer",
    "origin": "c/pthread-ext/28_buggy_simple_loop1_vf.yml",
    "license": "LicenseRef-unknown",
-   "purpose": "Goblint reached the time limit in SV-COMP 2026, and its svcomp27 version ends TIMEOUT at its CPU-time limit of 30 s; Dartagnan answers false with a witness that ULTIMATE Automizer's validator confirms. In bracket sv-sanitizers answers false(unreach-call) in phase 1 in 0.3 s, so this is no hand-over task. GemCutter answers false too, which bracket does not accept from it.",
+   "purpose": "Dartagnan answers false, and ULTIMATE Automizer's validator confirms its witness. With bracket.json, Goblint reaches its CPU-time limit of 30 s, but sv-sanitizers answers false(unreach-call) in phase 1, so this is no hand-over task. ULTIMATE GemCutter answers false too, which bracket.json does not accept from it.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -618,7 +618,7 @@
    "validator": "uautomizer-correctness",
    "origin": "c/goblint-regression/04-mutex_05-lockfuns.yml",
    "license": "MIT",
-   "purpose": "The no-overflow hand-over task (check 8). Goblint svcomp27 ends TIMEOUT at its CPU-time limit of 30 s in phase 1; ULTIMATE GemCutter then answers true in phase 2 with an invariant_set witness that ULTIMATE Automizer's correctness validator confirms. Deagle answers true too (no entry in svcomp27) and ends at once.",
+   "purpose": "The no-overflow hand-over task of bracket.json (check 8): Goblint reaches its CPU-time limit of 30 s in phase 1, and ULTIMATE GemCutter answers true in phase 2. ULTIMATE Automizer's correctness validator confirms its witness. Deagle also answers true, which bracket.json does not accept from it.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -652,7 +652,7 @@
    "validator": "uautomizer",
    "origin": "c/goblint-regression/04-mutex_46a-escape_nr.yml",
    "license": "MIT",
-   "purpose": "Deagle answers false(no-overflow) in 0.2 s with a YAML 2.2 violation witness (error-witness.yml in Deagle 4.1.0, witness.yml in 4.2.0) that ULTIMATE Automizer's validator confirms; Goblint ends in unknown after 0.7 s. ULTIMATE GemCutter and Dartagnan answer false too, which bracket does not accept from them in no-overflow, so only Deagle gives the verdict.",
+   "purpose": "Deagle answers false(no-overflow) in less than 1 s, and ULTIMATE Automizer's validator confirms its witness; Goblint ends in unknown. ULTIMATE GemCutter and Dartagnan answer false too; bracket.json accepts it from GemCutter.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -686,7 +686,7 @@
    "validator": "uautomizer",
    "origin": "c/goblint-regression/09-regions_11-arraylist_nr-deref.yml",
    "license": "MIT",
-   "purpose": "Deagle answers false(valid-deref) in 0.5 s with a witness that ULTIMATE Automizer's validator confirms; Goblint ends in unknown after 1.5 s and sv-sanitizers gives no answer, so in the valid-memsafety strategy only Deagle gives the verdict, in phase 2.",
+   "purpose": "Deagle answers false(valid-deref) in about 1 s, and ULTIMATE Automizer's validator confirms its witness; Goblint ends in unknown and sv-sanitizers gives no answer. With bracket.json, Deagle answers in phase 2; ULTIMATE GemCutter, which starts beside it, answers false as well, but needs about 30 s.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "none",
@@ -720,7 +720,7 @@
    "validator": null,
    "origin": "c/goblint-regression/28-race_reach_02-simple_racefree.yml",
    "license": "MIT",
-   "purpose": "Goblint answers valid-memsafety true in 0.3 s in phase 1; Deagle ends in ERROR and sv-sanitizers reaches the time limit, so only Goblint gives the verdict. A valid-memsafety true needs no witness.",
+   "purpose": "Goblint answers true in less than 1 s, in phase 1 of bracket.json. Deagle ends in ERROR, and sv-sanitizers and ULTIMATE GemCutter reach the time limit, so only Goblint gives the verdict. A valid-memsafety true needs no witness.",
    "sv_comp_2026": {
     "goblint": {
      "answer": "true",

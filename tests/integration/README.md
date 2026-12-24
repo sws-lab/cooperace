@@ -1,131 +1,308 @@
-# Integration suite for the components of CoOpeRace
+# Integration suite
 
-A regression check of CoOpeRace's components on a few small tasks of each of the four properties of `C.Concurrency` (no-data-race, unreach-call, no-overflow, valid-memsafety), not the hours of a run over the categories. With `-j 15` it takes about 4 minutes on a machine with 16 cores (BenchExec 3.35); one run at a time, without `-j`, about 15 minutes. Its production configuration is `tests/integration/conf/bracket.json`, a conf of the bracket mode, for which its tasks and the hand-over check were picked; `--config conf/svcomp27.json` runs the default conf, which was submitted to SV-COMP 2027, instead. For each component of the production configuration (Goblint, Dartagnan, sv-sanitizers, Deagle, ULTIMATE GemCutter) it asks whether the component, run inside CoOpeRace, gives the verdict it gives alone, and whether the witness CoOpeRace delivers is in the format SV-COMP 2027 requires (YAML, `witness.yml`), is accepted by WitnessLint and is confirmed by a validator of SV-COMP 2027: a violation witness for a `false`, and a correctness witness for a `true` of unreach-call and no-overflow. It also runs the production configuration on every task, including one task per property on which the phases before the last answer nothing and the last phase answers (the hand-over, check 8: phase 1 and phase 2, or in no-data-race phases 1 and 2 and phase 3). Each task is run for one property, the `property` of its entry in `manifest.json` (no-data-race where it names none).
+This suite runs the real components of CoOpeRace on 27 small verification tasks for the four properties of SV-COMP's
+concurrency category: no-data-race, unreach-call, no-overflow and valid-memsafety. Each component runs on the same tasks
+alone and inside CoOpeRace, and the suite checks that
 
-```sh
-python3 scripts/download-tools.py --pool     # tools/, once; the pool has sv-sanitizers and ULTIMATE Automizer
-python3 scripts/download-validators.py       # validators/, once
-python3 tests/integration/run.py -j 15       # or: make integration (one run at a time)
+- a component gives the same verdict inside CoOpeRace as alone,
+- the witness that CoOpeRace delivers is in a format that SV-COMP 2027 accepts and is confirmed by a witness validator,
+- CoOpeRace applies the limits in its configuration and derives its verdict correctly from the components' answers.
+
+Run it after a change in how CoOpeRace starts a component, reads its output or delivers its witness, and after a
+component is replaced by a newer version.
+
+## Running the suite
+
+Set up the machine and the checkout as in the main README's ["Running CoOpeRace by
+hand"](../../README.md#running-cooperace-by-hand). The Ubuntu packages installed there are also enough for the
+validators. Every run of the suite goes through `benchexec`, which has to be on the path (tested with version 3.35).
+From the root of the checkout:
+
+```bash
+.venv/bin/python scripts/download-tools.py --pool   # once: adds sv-sanitizers and other components outside the archive
+.venv/bin/python scripts/download-validators.py     # once: the witness validators and WitnessLint, into validators/
+python3 tests/integration/run.py -j 15              # the suite, on at most 15 cores
 ```
 
-`-j CORES` lets the suite use CORES cores at a time, that is CORES // `--cores` runs at a time (7 with `-j 15` and 2 cores per run). The suite does not name cores: it takes the first CORES of the cores its process may use (or of `--allowed-cores`), and each stage (verification, validation, linting) runs its `benchexec` calls in lanes at the same time, each lane on its own cores with a share of the runs at a time by its number of runs, the calls of a lane one after the other; BenchExec places each run on its lane's cores. Without `-j`, the calls run one after the other, each with `-N` runs at a time (default 1).
+With `-j 15` the suite takes about 4 minutes on a machine with 16 cores. Without `-j`, as `make integration` starts it,
+one run follows the other, which takes about 15 minutes.
 
-`download-validators.py` installs the archive that the main branch of fm-tools lists for each version, or the checkout given as `--fm-tools-dir`. fm-tools can list a newer archive under the same version name than the one the tasks were picked with, whose DOI the table below gives. Two versions of one tool with the same DOI (ULTIMATE Automizer `svcomp27-violation` and `svcomp27-correctness`; WitnessLint's two `2.3-…-witnesses-v2`) are one archive, and the second is a symbolic link to the first.
+## Reading the result
 
-The components run alone and with `only-<component>` are those the production configurations name (`--components` changes them: a comma-separated list, or `all`). ULTIMATE Automizer and iekke are not in `bracket.json`; their tasks run only with `--components all` or with their names. A production configuration does not run the tasks only they own (see "What is run").
+The suite prints a table with a row for each task and a column for each [run definition](#what-is-run), and below it the
+result of nine [checks](#the-checks). An excerpt, with three of the columns:
 
-The exit status is 0 when every check passes, 1 when one fails, 2 when the suite could not run (a missing task, tool or validator, an unreadable configuration, a failed `benchexec` call), with the reason on standard error. The table and the checks go to standard output and to `tests/integration/out/table.txt`; `out/results.json` has every run (status, CPU time, memory, witness, validation) and the failed and passed checks.
+```
+task (expected)                                      alone-dartagnan       only-dartagnan        bracket
+---------------------------------------------------  --------------------  --------------------  ---------------------
+pthread-divine/tls_basic (no-data-race true, ILP32)  true 0s               true 1s               true 2s
+pthread/singleton (unreach-call false, ILP32)        false [confirmed] 0s  false [confirmed] 1s  false [confirmed] 18s
+...
+check 1 (no wrong verdict): pass (66 of 66 pass)
+...
+```
 
-Requirements: Linux with BenchExec (`benchexec` on the path, cgroups as BenchExec needs them; tested with BenchExec 3.35), Python 3 with `yaml` (a BenchExec dependency), a `tools/` directory made by `scripts/download-tools.py`, `gcc` with ThreadSanitizer (ConcurrentWitness2Test compiles the program with `-fsanitize=thread`), and the Python packages WitnessLint's fm-tools entry lists (Ubuntu's `python3-lxml`, `python3-jsonschema`, `python3-yaml`, `python3-pycparser`, `python3-clang`; Ubuntu 26.04 without `python3-pycparser` needs `pip install --target DIR pycparser`); a package that is not installed can be put on `PYTHONPATH`, which BenchExec passes on to the runs. Every verifier, validator and `./cooperace` run goes through `benchexec`; nothing is started outside it. The `alone-` runs put the checkout's `lib/benchexec-*.whl` first on `PYTHONPATH`, so the `benchexec` command runs them with the wheel's executor and tool-info modules, the BenchExec version CoOpeRace bundles; the other runs, and the validators, use the installed BenchExec. Set `TMPDIR=/tmp` if `TMPDIR` points to a directory BenchExec overlays (BenchExec's container then refuses to start).
+A cell gives the verdict and the CPU time of the run. For a correct verdict for which [a witness
+counts](#how-witnesses-are-checked), it says in brackets what became of the witness.
+
+| In a cell | Meaning |
+| --- | --- |
+| `[confirmed]` | The validator confirms the witness. |
+| `[rejected]`, `[unknown]` | The validator contradicts the witness, or gives no answer. |
+| `[not validated]` | No validator ran on the witness: the task names none, or `--no-validation` was given. |
+| `[no witness]` | There is no witness. |
+| `lint ERROR (...)` | WitnessLint does not accept the witness, for the reason in parentheses. |
+| `WRONG` | The verdict is not the expected one. |
+| `-` | The run definition does not run this task. |
+
+The lines directly below the table name the components that are not installed and the tasks that were left out. The
+checks cover only what ran, so a `pass` says nothing about these.
+
+Each failure is listed below its check, with the run definition, the task and the reason. Two tasks can fail although
+CoOpeRace works correctly; they are described under [Known limits](#known-limits).
+
+The exit status is 0 if every check passes and 1 if one fails. It is 2 if the suite could not run, with the reason on
+stderr: for example, a validator is missing, a call of `benchexec` failed, or `tools/` holds another archive of a
+component than the one whose options `tools-options.json` records.
 
 ## What is run
 
-Four kinds of verification run, named in the table by their BenchExec run definition:
+A *conf* is CoOpeRace's configuration file. It says for each property which components run, when and with which limits,
+and which of their verdicts count ([`conf/README.md`](../../conf/README.md)). The suite has confs of its own in
+[`tests/integration/conf/`](conf). There are four kinds of run definition:
 
-| Run definition | What it runs |
+| Run definition | What runs | On which tasks |
+| --- | --- | --- |
+| `alone-<component>` | the component without CoOpeRace, with the options that `tools-options.json` records for it | the tasks that the component owns |
+| `only-<component>` | CoOpeRace with `only-<component>.json`, in which this component is the only one | the same tasks |
+| `bracket` | CoOpeRace with [`bracket.json`](conf/bracket.json), in which several components work together | every task that it can answer |
+| `goblint-1s` | CoOpeRace with [`goblint-1s.json`](conf/goblint-1s.json): Goblint with a CPU-time limit of 1 s, then Dartagnan with 70% of the run's memory | one task of its own |
+
+The *owners* of a task are the components that are expected to answer it alone. By default, the suite runs those owners
+that `bracket.json` names: Goblint, Dartagnan, sv-sanitizers, Deagle and ULTIMATE GemCutter. `--components all` adds
+ULTIMATE Automizer and iekke. The default makes 66 verification runs, 22 `alone-`, 22 `only-`, 21 with `bracket` and 1
+with `goblint-1s`, followed by the runs that check the witnesses.
+
+`bracket.json` is a conf of the [bracket mode](../../conf/bracket-mode.md): the components run in phases, several at a
+time, and the most trusted answer decides. The tasks are chosen for this conf. Six of them do not run with it: the task
+of `goblint-1s`, and five whose expected verdict it accepts from none of their owners. These are the four that only
+ULTIMATE Automizer or iekke own, and `goblint-regression/04-mutex_21-sound_base`.
+
+CoOpeRace's default conf runs instead of `bracket.json` with `--config conf/svcomp27.json`. It is made for the limits of
+SV-COMP and lets a single component use up to 645 s, so raise the [limits of a run](#the-limits-of-a-run) for it. Check
+8 can fail with it, because the tasks of this check are chosen for `bracket.json`.
+
+Besides CoOpeRace itself, an `alone-` run differs from the `only-` run of the same component in three points:
+
+- The `alone-` runs use the BenchExec version in `lib/`, whose tool-info modules CoOpeRace uses too, except for
+  Dartagnan. All other runs use the installed BenchExec.
+- CoOpeRace adds options that say where the component writes its witness, and for Goblint the option
+  `--set exp.region-offsets false`.
+- CoOpeRace tells Dartagnan the data model of the task. Alone, Dartagnan takes every task as LP64, because the tool-info
+  module of BenchExec 3.35 does not pass the data model on.
+
+## Options
+
+| Option | Effect |
 | --- | --- |
-| `alone-<component>` | the component's own tool-info module (`benchexec.tools.goblint`, `.dartagnan`, `.sv-sanitizers`, `.deagle`, `.ultimategemcutter`, `.ultimateautomizer`, `.iekke`) with the options `tools-options.json` records for the component, which are the `benchexec_toolinfo_options` of its fm-tools version (for the `svcomp27` versions, Goblint: `--portfolio-conf conf/svcomp27/seq.txt`, ULTIMATE Automizer and GemCutter: `--full-output`, the others: none), started in the component's directory under `tools/`. This is the reference. CoOpeRace adds to these options the options of the component's `WitnessSpec`, which for Goblint include `--set witness.yaml.entry-types ["ghost_instrumentation"]`, so check 3 compares Goblint's verdicts without and with that option. The suite stops with status 2 if `tools/<component>/.doi` is not the DOI that `tools-options.json` records. |
-| `only-<component>` | `./cooperace --conf tests/integration/conf/only-<component>.json`: CoOpeRace configured with that component alone, for all four properties, accepting both verdicts. |
-| `bracket`, ... | `./cooperace --conf <name>.json`: the production configuration `tests/integration/conf/bracket.json`, or those given with `--config`. A configuration that names a component missing under `tools/` is listed as not run, not as failed. A production configuration runs only the tasks it can answer from an owner: a task none of whose owners has an entry for the task's expected verdict in the configuration's strategy for the task's property is listed below the table as not run, with the reason, since check 5 would fail there by design. With `bracket` these are the four tasks owned only by ULTIMATE Automizer or iekke. |
-| `goblint-1s` | `./cooperace --conf tests/integration/conf/goblint-1s.json`: a configuration of the suite (`configurations` in `manifest.json`): Goblint, trusted for `true`, with `"cpuTimeLimits": {"Goblint": 1}` in phase 1, then Dartagnan in phase 2 with `"memoryLimits": {"Dartagnan": "70%"}`. It runs a task of its own, `goblint-regression/04-mutex_19-call_by_ptr_rc`, on which level 3 of Goblint's portfolio reaches the limit and Dartagnan then answers `false`. It exercises a CPU-time limit far below the production one, the portfolio runner giving up the remaining levels, a memory limit given as a percentage, and the hand-over to the next phase, in about 8 s of wall time. |
+| `-j CORES` | Use the first CORES of the available cores, for CORES // `--cores` runs at a time: 7 with `-j 15` and 2 cores per run. |
+| `--tasks TEXT` | Run only the tasks whose name contains TEXT. It can be given several times. |
+| `--components LIST` | Run these components alone and with `only-<component>`: their directories in `tools/`, separated by commas, or `all`. |
+| `--config FILE` | Run CoOpeRace with this conf instead of `bracket.json`. It can be given several times. |
+| `--no-validation` | Do not check the witnesses. Checks 2 and 4 then fail, because no witness is confirmed. |
+| `--timelimit`, `--walltimelimit`, `--memlimit`, `--cores` | Change the [limits of a run](#the-limits-of-a-run). |
+| `--out DIR` | Write to DIR instead of `tests/integration/out`. |
 
-`alone-` and `only-` runs use each component's own tasks only (`owners` in `manifest.json`); `--cross` runs every component on every task. The production configurations run every task, except a task that names `configurations` in `manifest.json`, which only those configurations of the suite run. `./cooperace` is started with the checkout as working directory, since it looks for `tools/` there; the witness it writes is collected from the BenchExec run's result files, and a component alone's from its result files named `*witness.yml` (Deagle 4.1.0 wrote `error-witness.yml`, 4.2.0 writes `witness.yml`). BenchExec's tool-info module for CoOpeRace at version 3.35 gives `ERROR` for any verdict line but `true`, `false` and `unknown`; the suite reads a run of CoOpeRace that ends in `CoOpeRace verdict: false(<property>)` as that result, as the module of sosy-lab/benchexec#1337 does.
+`run.py --help` lists all options.
 
-The witness of every run whose verdict is the task's expected one is collected where a witness can count for it, by CoOpeRace's witness table `conf/witnesses.json`: every `false`, and a `true` of unreach-call or no-overflow. It is validated, as a BenchExec run of the validator the task names in `manifest.json` (a violation validator for a task expected `false`, a correctness validator for one expected `true`), and checked by WitnessLint, as one more BenchExec run per kind of witness (`out/lint/`). The witness is read from the verification run's result files, as the competition reads `results-verified`. The validators are SV-COMP 2027 versions, each with the `benchexec_toolinfo_options` of its fm-tools version; a validator confirms a violation witness by answering `false` and a correctness witness by answering `true`:
+## How witnesses are checked
 
-| Name in `manifest.json` | Validator | fm-tools version | DOI when the tasks were picked | Options |
-| --- | --- | --- | --- | --- |
-| `uautomizer` | ULTIMATE Automizer | `svcomp27-violation` | 10.5281/zenodo.23295622 | `--validate <witness> --full-output --witness-type violation_witness` |
-| `theta` | Theta | `svcomp27-validator` | 10.5281/zenodo.23184251 | `--svcomp --portfolio STABLE --loglevel RESULT --witness <witness>` |
-| `concurrentwitness2test` | ConcurrentWitness2Test | `svcomp27` | 10.5281/zenodo.21342108 | `--witness <witness>` |
-| `uautomizer-correctness` | ULTIMATE Automizer | `svcomp27-correctness` | 10.5281/zenodo.23295622 | `--validate <witness> --full-output --witness-type correctness_witness` |
-| `ugemcutter-correctness` | ULTIMATE GemCutter | `svcomp27-correctness` | 10.5281/zenodo.23295738 | `--validate <witness> --full-output --witness-type correctness_witness` |
-| (format check of a `false`) | WitnessLint | `2.3-violation-witnesses-v2` | 10.5281/zenodo.23270765 | `--witness <witness> --expectViolationWitness --ignoreSelfLoops --expectedWitnessVersion 2` |
-| (format check of a `true`) | WitnessLint | `2.3-correctness-witnesses-v2` | 10.5281/zenodo.23270765 | `--witness <witness> --expectCorrectnessWitness --ignoreSelfLoops --expectedWitnessVersion 2` |
+A witness counts for every `false`, and for a `true` of unreach-call and no-overflow: these are the verdicts for which
+SV-COMP 2027 has a witness format ([the witness table](../../conf/README.md#the-witness-table-confwitnessesjson)). The
+suite takes the witness from the result files of the run, as the competition does. WitnessLint checks its format, and
+the validator that `manifest.json` names for the task has to confirm it. A validator confirms the witness of a `false`
+by answering `false`, and that of a `true` by answering `true`.
 
-Each task names one validator that confirms the witness of each of the task's owners when the owner runs alone, or none (see "Tasks"). ULTIMATE Automizer and Theta confirm violation witnesses of all four properties; ConcurrentWitness2Test answers `ERROR (ineffective witness)` on those of no-overflow and valid-memsafety and is used for no-data-race only. Not used: CPAchecker's 2027 version (fm-tools !1156, 10.5281/zenodo.23209212), which Zenodo does not serve; Dartagnan's `svcomp27-validation` (!1170), whose wrapper has no `-witness` option and so cannot run as a validator; MetaVal and Witch, whose versions in fm-tools (`svcomp26`) do not support no-data-race; Goblint's and Theta's correctness validators, which do not accept Goblint's `ghost_instrumentation` witness. No witness of a `true` is validated in no-data-race or valid-memsafety, where 2027 neither requires nor scores one.
+| Name in `manifest.json` | Validator and its version in fm-tools | Witness of | Archive with which the tasks were chosen |
+| --- | --- | --- | --- |
+| `uautomizer` | ULTIMATE Automizer `svcomp27-violation` | `false` | 10.5281/zenodo.23295622 |
+| `theta` | Theta `svcomp27-validator` | `false` | 10.5281/zenodo.23184251 |
+| `concurrentwitness2test` | ConcurrentWitness2Test `svcomp27` | `false` of no-data-race | 10.5281/zenodo.21342108 |
+| `uautomizer-correctness` | ULTIMATE Automizer `svcomp27-correctness` | `true` | 10.5281/zenodo.23295622 |
+| `ugemcutter-correctness` | ULTIMATE GemCutter `svcomp27-correctness` | `true` | 10.5281/zenodo.23295738 |
+| (every witness) | WitnessLint `2.3-violation-witnesses-v2` and `2.3-correctness-witnesses-v2` | both | 10.5281/zenodo.23270765 |
 
-The witness format is data in `run.py` (`WITNESS_FORMATS`: the file a verifier writes, its validators and its linters with BenchExec tool-info module and options, and how to read the producer from it); `--witness-format` selects the entry. `yaml-2.2`, the default, is SV-COMP 2027's format; `graphml-1.0` is SV-COMP 2026's (`witness.graphml`, the violation validators CPAchecker 4.2.2, Dartagnan `svcomp26-validation` and ULTIMATE Automizer `svcomp26-violation` with the options of their bench-defs definitions `*-validate-violation-witnesses-v1.xml` at tag `svcomp26`, no linter; `download-validators.py --format graphml-1.0` fetches them), and it needs a manifest whose validators are of that format.
+`download-validators.py` installs the archive that fm-tools lists for a version at the time. It can be newer than the
+one in the table and give other answers. With `--fm-tools-dir` the script reads the entries of a checkout of fm-tools
+instead, which can be an older one.
+
+ConcurrentWitness2Test compiles the program with `gcc -fsanitize=thread` and executes it. It is used for no-data-race
+only, because it ends in `ERROR (ineffective witness)` on witnesses of no-overflow and valid-memsafety.
 
 ## The checks
 
-| # | Check | A failure means |
+| # | What must hold | What a failure points to |
 | --- | --- | --- |
-| 1 | No run, in any configuration, gives a verdict different from the task's expected one. | A wrong verdict, in CoOpeRace or in a component alone. |
-| 2 | Each component alone gives the expected verdict on its own tasks, and where its witness can count for that verdict and the task names a validator, the validator confirms the witness. | The task is a bad pick (a component or validator behaves differently here than when the task was picked): replace the task. Not a defect of CoOpeRace. |
-| 3 | Inside CoOpeRace with `only-<component>`, the component gives the verdict it gives alone (its `Tool name: X Result: V` line), wherever the component alone answered. What CoOpeRace prints can still differ, where the witness table requires a witness the component did not write; check 4 reports that. | The integration changes what the component computes: options, data model, preprocessing, parsing of its output. |
-| 4 | Every expected verdict of CoOpeRace for which a witness can count (every `false`; a `true` of unreach-call or no-overflow) delivers a witness file of the format (`witness.yml`) where the witness table `conf/witnesses.json` requires one, that the named validator confirms where the task names one, that the format's linter for its kind (WitnessLint) accepts, and whose producer (`metadata.producer.name`), where it names one, is the component that answered (the `CoOpeRace result from: X` line of CoOpeRace's output). With `only-<component>`, a component that answers the expected verdict inside CoOpeRace makes CoOpeRace print it. | The witness is missing, belongs to another component or run, the validator rejects it, does not have the form the format requires, or does not pass CoOpeRace's own check of its format. |
-| 5 | Each production configuration, and each configuration of the suite, gives the expected verdict on every task it runs. | The configuration gives no verdict (`unknown`, timeout, out of memory) or a wrong one on a task that some component answers within the limits. |
-| 6 | Every output of CoOpeRace follows its protocol: the last line is `CoOpeRace verdict: true`, `false`, `unknown` or `ERROR (contradiction: ...)` (unless BenchExec ended the run); right before it, for `true` and `false` only, one `CoOpeRace result from: X`; every `---X logs---` is closed by its `---end of X logs---` and followed by `Tool name: X Status: ...`; no line starts with `CoOpeRace: error:`; and a `false` run's result files hold the file of the witness format (`witness.yml`) where the witness table requires a witness for a `false` on the task's property, every file there is `witness.graphml` or `witness.yml` in the format its name says, no two files are in one format (a component may write both, as ULTIMATE Automizer `svcomp27` does), and, for the YAML format, each YAML file has exactly one `violation_sequence` entry, whose `format_version` is one that the witness table accepts for a `false` on the task's property (its `minimumVersion` to its `highestVersion`, 2.2 to 2.3); a `true` run's result files hold `witness.yml` where the witness table requires a witness for a `true` on the task's property (unreach-call, no-overflow), and its `invariant_set` and `ghost_instrumentation` entries have one `format_version` that the table accepts for it (2.1 to 2.3). | CoOpeRace's output or witness delivery changed in a way that `benchexec.tools.cooperace` (which reads only the last line), this suite or a validator depends on, or CoOpeRace ended with an error of its own, which it reports as a line `CoOpeRace: error: ...` and no verdict line. |
-| 7 | Wherever a configuration gives a component a limit (`memoryLimits`, `cpuTimeLimits`), CoOpeRace's output has `Memory limit of X: N bytes` or `CPU-time limit of X: N s` whenever X started, with N the configured value; for a percentage, within 1 % of that percentage of the memory limit BenchExec records for the run (`memlimit` in the result XML). Wherever a phase has a `wallTimeLimit`, a line `CoOpeRace: the wall-time limit of phase N, L s, has passed: ...` gives that limit, and a component that is in that phase only (in neither the phase before nor the one after) ended within L and 5 s, by the `walltime` of its `Tool name: X Measured:` line. | CoOpeRace did not set the limit it was configured with, or set another one: for a percentage, `run_memory_limit` did not find the run's cgroup limit inside BenchExec's container on this machine, and the component ran without a limit of its own; or a phase's wall-time limit did not stop its components. |
-| 8 | On every hand-over task (`"hand_over": true` in `manifest.json`), in every configuration that runs it: no component of a phase before the last has a `CoOpeRace answer:` line; a component that is not in the last phase ends without a verdict, and at least one of them reaches a limit, either status `TIMEOUT` with a `cpuTimeLimits` entry whose value its `Measured:` line shows used (at least 90 %), or stopped at the `wallTimeLimit` of a phase before the last; and the verdict comes from a component that is in the last phase only (`CoOpeRace result from: X`) and is the expected one. | A limit of an earlier phase did not end its component (the limit was not applied, or the component answered or gave up early on this machine: then the task is a bad pick), or CoOpeRace did not start the last phase or took the verdict from an earlier one. |
-| 9 | In every output of CoOpeRace, no component's block appears twice, and in particular a component listed in two consecutive phases is started once; the verdict line is the one that the `CoOpeRace answer: X V, bracket N, ...` lines decide by the rules of [`conf/README.md`](../../conf/README.md) (the highest bracket with an answer decides, `true` beside `false` there is a contradiction, and a `false` needs a witness, taken from the first of `witnesses`, else of the deciding bracket by name), with `CoOpeRace result from: X` naming the component it is taken from; and no component that could still have changed the verdict was stopped, unless a phase's wall-time limit stopped it: none with an entry above the deciding bracket, and none with an entry for the other verdict in it. The report lists, below check 9, each run in which a component of two consecutive phases ran once while the later phase started another component. | CoOpeRace printed a verdict its components' answers do not give, stopped a component whose answer could have changed it, or ran a component twice. |
+| 1 | No run gives a wrong verdict. | A wrong verdict of CoOpeRace or of a component. |
+| 2 | Each component alone gives the expected verdict on the tasks it owns, and the task's validator confirms its witness. | The component or the validator behaves differently than when the task was chosen. CoOpeRace is not involved. The task needs another validator or has to be replaced. |
+| 3 | With `only-<component>`, the component gives the verdict that it gives alone. | CoOpeRace runs the component in another way, for example with other options, or misreads its output. |
+| 4 | The witness that CoOpeRace delivers with an expected verdict comes from the component that answered, is accepted by WitnessLint and is confirmed by the task's validator. | The witness is missing or invalid, or belongs to another component. |
+| 5 | `bracket` and `goblint-1s` give the expected verdict on every task that they run. | The run gives no verdict, for example because it reached a limit, or a wrong one. |
+| 6 | CoOpeRace's output has the form that programs rely on, and the delivered files are those that the witness table asks for. | The output changed, or CoOpeRace ended with an error of its own. |
+| 7 | CoOpeRace applies the limits of the conf: the CPU time and memory of each component and the wall time of each phase. | A limit was not applied, or with another value. |
+| 8 | On a hand-over task, the first phase ends without an answer, at least one of its components at a limit, and a component of the next phase gives the verdict. | A limit did not end its component, or the next phase did not start. If a component of the first phase answers or gives up early, the task has to be replaced. |
+| 9 | The verdict is the one that the components' answers decide. No component that could still have changed it was stopped, and none ran twice. | An error in how CoOpeRace decides, or in when it stops a component. |
 
-Check 1 also covers what 5 says about wrong verdicts, so a wrong verdict of a production configuration fails both. Checks 6 to 9 read CoOpeRace's output in the BenchExec log of each run; `src/cooperace/` prints it (`print_component_run` and `announce_limits` in `components.py`, `run_strategy` and `execute` in `strategy.py`) and the launcher `cooperace` prints the verdict line. A task that only one component answers makes a production configuration depend on that component's integration: that is the point of choosing such tasks, since another component's answer cannot hide a broken integration.
+Checks 3, 4 and 6 to 9 read [the lines that CoOpeRace prints](../../docs/running.md#the-output) from the log of the run.
+If you change these lines in `src/cooperace/`, change the patterns in `run.py` and in `scripts/component-smoke.py` too.
+In detail:
 
-## Limits
+- **Check 3** compares the line `Tool name: X Result: V` that CoOpeRace prints for the component with the verdict of the
+  `alone-` run, on every task on which the component alone gives a verdict. CoOpeRace itself can still end in `unknown`
+  if the component wrote no witness that passes. Check 4 reports that.
+- **Check 4** applies to every expected verdict for which a witness counts. A missing witness is a failure only if the
+  witness table requires one. With `only-<component>`, the check also fails if the component gives the expected verdict
+  and CoOpeRace does not print it.
+- **Check 6** requires that
+  - the last line is the verdict line, unless BenchExec ended the run,
+  - `CoOpeRace result from: X` stands directly before the verdict line of a `true` or `false`, and nowhere else,
+  - the block of every component is closed and followed by its `Status` line,
+  - no line begins with `CoOpeRace: error:`,
+  - `witness.yml` is there if the witness table requires a witness, and its entries and format version are those that
+    the table accepts for the property and the verdict,
+  - with a `false`, every delivered file has the format that its name says, and no two files have the same format.
+- **Check 7** compares the limits that CoOpeRace prints with the conf. `Memory limit of X: N bytes` and
+  `CPU-time limit of X: N s` have to be there for every component that has the limit and started. A percentage is taken
+  of the memory limit that BenchExec records for the run, with a tolerance of 1%. A component that belongs to a single
+  phase has to end at most 5 s after the wall-time limit of the phase.
+- **Check 8** runs on the [hand-over tasks](#the-tasks). The hand-over is to the phase in which the answering component
+  starts. No component of an earlier phase may give an answer that the conf accepts. At least one that belongs only to
+  earlier phases has to end at a limit: with the status `TIMEOUT` after at least 90% of its CPU-time limit, or by the
+  wall-time limit of its phase.
+- **Check 9** applies the rules of [the bracket mode](../../conf/bracket-mode.md#when-a-component-is-stopped) to the
+  lines `CoOpeRace answer: ...` and compares the result with the verdict and the component that CoOpeRace printed. A
+  component that the wall-time limit of its phase stopped does not count as stopped too early.
 
-The suite's own limits, far below the competition's (4 cores, 15 GB, 900 s CPU time for a verification run, 2 cores, 7 GB, 90 s for a validation run), so that it is fast and many runs fit beside each other:
+## The limits of a run
 
-- verification run: 2 cores, 1 GB memory, 90 s CPU time (hard limit 112 s), 120 s wall time;
-- validation and linter run: 2 cores, 1 GB memory, 90 s CPU time (hard limit 120 s), 120 s wall time.
+| Run | Cores | Memory | CPU time | Wall time |
+| --- | --- | --- | --- | --- |
+| Verification | 2 | 1 GB | 90 s, hard limit 112 s | 120 s |
+| Validator or WitnessLint | 2 | 1 GB | 90 s, hard limit 120 s | 120 s |
 
-`--cores`, `--memlimit` (both kinds of run), `--timelimit`, `--walltimelimit`, `-j`, `-N` and `--allowed-cores` change them. The longest runs are the hand-over tasks of unreach-call and no-overflow in `bracket`, up to 51 s of CPU time and 46 s of wall time: Goblint's 30 s of CPU time in phase 1, then ULTIMATE GemCutter in phase 2. The time limits leave room for a phase 1 that ends at its wall-time limit of 45 s instead, which no task of the suite exercises. The no-data-race and valid-memsafety tasks on which sv-sanitizers finds nothing take 34 s in `bracket`, its 30 s of CPU time. Every run stays below 900 MB; the largest are `bracket` (860 MB, Goblint, Dartagnan and GemCutter at once) and `only-ugemcutter` (650 MB). The report gives the peak memory (BenchExec's `memory` column) of each run definition, validator and linter, and the wall time of each stage.
+These limits are far below the 4 cores, 15 GB and 900 s that SV-COMP gives a verifier, so that the suite is fast and
+many runs fit beside each other. The longest runs are those of `bracket` on tasks on which a component of the first
+phase uses up its 30 s of CPU time. The report gives the largest memory use of each run definition.
 
-## Tasks
+`--memlimit` changes the memory of both kinds of run. `--cores`, `--timelimit` and `--walltimelimit` change the
+verification runs only.
 
-`manifest.json` lists each task with its property (`property`, no-data-race where it names none), its owners (the components that are expected to answer it alone), whether it is a hand-over task (`hand_over`), the configurations of the suite that alone run it (`configurations`, where it has one), the validator, its origin, its licence and what SV-COMP 2026 recorded for each component (`sv_comp_2026`: verdict and CPU time of the component's own run, or the status). Tasks are copies from `sv-benchmarks` at tag `svcomp26` (commit 7efe28dd29576b46927b7a34e8f742bd90966a75) with the `.yml` reduced to the task's property; a task of the same name there carries the original `.yml`. All are ILP32, except the two LP64 programs written for the suite. Their source is the `.c` beside each `.i`; the `.i` is `cpp -P race-only-on-lp64.c > race-only-on-lp64.i` (and the same for `race-only-on-ilp32`) on x86-64 (GCC 15.2, glibc 2.43 of Ubuntu 26.04), which leaves out line markers: Dartagnan `svcomp27` ends in `ERROR` on a `.i` whose line markers name the `.c`, since it cannot place the witness's waypoints in the file it was given. Licences are those of the task's directory in `sv-benchmarks`, texts in `LICENSES/` at the root of the repository (REUSE.toml lists the license of each file without a header).
+## The tasks
 
-Tasks were picked from the verified SV-COMP 2026 results of the four sub-categories of `C.Concurrency` (for no-data-race, also the validated ones): the owner answers alone within 10 s CPU time (GemCutter within 25 s), and no other component of the property's strategy in `bracket.json` gives an answer that the strategy accepts from it. A component may answer a verdict for which the strategy has no entry for it (GemCutter's `false`, Deagle's `true` in unreach-call and no-overflow); CoOpeRace ignores such an answer, so it cannot hide the owner. Each pick was then run with the components' `svcomp27` versions, which differ from 2026: `goblint-regression/06-symbeq_14-list_entry_rc`, where Goblint answered no-overflow `true` in 0.1 s in 2026, is `unknown` with Goblint `svcomp27`. A hand-over task is one on which a phase-1 component reaches a limit without answering and a phase-2 component of the property answers, and on which no component that CoOpeRace keeps running in phase 2 runs to the suite's limits.
+[`manifest.json`](manifest.json) lists the tasks and says for each why it is in the suite. The table gives the number of
+tasks for each owner, property and expected verdict:
 
-The components of each property's strategy and the tasks that make each of them answer alone; a component that has both verdicts in the strategy (Deagle in valid-memsafety, Dartagnan in no-data-race) has a task for each:
+| Owner | no-data-race | unreach-call | no-overflow | valid-memsafety |
+| --- | --- | --- | --- | --- |
+| Goblint | 3 `true` | 1 `true` | 1 `true` | 1 `true` |
+| Dartagnan | 3 `true`, 3 `false` | 2 `false` | | |
+| sv-sanitizers | 1 `false` | | | 1 `false` |
+| Deagle | | | 1 `false` | 1 `true`, 1 `false` |
+| ULTIMATE GemCutter | | 1 `true` | 2 `true` | |
+| ULTIMATE Automizer | 3 `true`, 3 `false` | | | |
+| iekke | | | 1 `true` | |
 
-| Property | Component, verdict | Task | Validator |
-| --- | --- | --- | --- |
-| no-data-race | Goblint `true` | `goblint-regression/28-race_reach_41-trylock_racefree`, `pthread-theta/unwind3-100`, `goblint-regression/28-race_reach_01-simple_racing` | none needed |
-| no-data-race | sv-sanitizers `false` | `goblint-regression/04-mutex_21-sound_base`, and in `bracket` `lp64/race-only-on-lp64` | ConcurrentWitness2Test |
-| no-data-race | Dartagnan `false` | `pthread-divine/ring_1w1r-1`, `goblint-regression/09-regions_01-list_rc`, `lp64/race-only-on-lp64` | Theta, ULTIMATE Automizer |
-| no-data-race | Dartagnan `true` | `pthread-divine/tls_basic`, `libvsync/bounded_mpmc_check_full`, `lp64/race-only-on-ilp32` | none needed |
-| unreach-call | Goblint `true` | `goblint-regression/13-privatized_57-singlethreaded-unlock_true` | ULTIMATE Automizer (correctness) |
-| unreach-call | ULTIMATE GemCutter `true` | `goblint-regression/13-privatized_66-mine-W-init_true` (hand-over) | ULTIMATE Automizer (correctness) |
-| unreach-call | Dartagnan `false` | `pthread/singleton`, `pthread-ext/28_buggy_simple_loop1_vf` | ULTIMATE Automizer |
-| no-overflow | Goblint `true` | `goblint-regression/06-symbeq_11-equ_nr` | ULTIMATE GemCutter (correctness) |
-| no-overflow | ULTIMATE GemCutter `true` | `goblint-regression/04-mutex_28-base_nr`, `goblint-regression/04-mutex_05-lockfuns` (hand-over) | ULTIMATE GemCutter, ULTIMATE Automizer (correctness) |
-| no-overflow | Deagle `false` | `goblint-regression/04-mutex_46a-escape_nr` | ULTIMATE Automizer |
-| valid-memsafety | Goblint `true` | `goblint-regression/28-race_reach_02-simple_racefree` | none needed |
-| valid-memsafety | sv-sanitizers `false` | `libvsync/clhlock` | none (see below) |
-| valid-memsafety | Deagle `false` | `goblint-regression/09-regions_11-arraylist_nr-deref` | ULTIMATE Automizer |
-| valid-memsafety | Deagle `true` | `pthread/bigshot_s` (hand-over) | none needed |
+Three tasks have two owners, and the task of `goblint-1s` has none.
 
-The hand-over task of each property, and what happens on it in `bracket`. no-data-race has none at the moment: since sv-sanitizers no longer runs there, Goblint and IKOS-ConC end by themselves on `libvsync/bounded_mpmc_check_full` (in `unknown` after 5 s and 0.4 s) and Dartagnan answers `true` at once, so no phase-1 component reaches a limit, which check 8 requires. A task on which Goblint reaches its 30 s or IKOS-ConC its 60 s without an answer is still to be picked:
+Four tasks are *hand-over tasks*: the first phase of the conf ends without an answer, with a component at its CPU-time
+limit, and a component of the next phase has to answer.
 
 | Property | Task | Phase 1 | Phase 2 |
 | --- | --- | --- | --- |
-| unreach-call | `goblint-regression/13-privatized_66-mine-W-init_true` | sv-sanitizers `TIMEOUT` at 30 s; Goblint ends in `unknown` after 0.6 s | GemCutter answers `true` with a correctness witness; Dartagnan answers `true`, which has no entry |
-| no-overflow | `goblint-regression/04-mutex_05-lockfuns` | Goblint `TIMEOUT` at 30 s | GemCutter answers `true` with a correctness witness; Deagle answers `true`, which has no entry |
-| valid-memsafety | `pthread/bigshot_s` | sv-sanitizers `TIMEOUT` at 30 s; Goblint ends in `unknown` after 0.8 s | Deagle answers `true`, delivered once ULTIMATE GemCutter, which starts beside it in phase 2 (the veto window), has ended without a `false` |
+| no-data-race, with `goblint-1s` | `goblint-regression/04-mutex_19-call_by_ptr_rc` | Goblint reaches its 1 s | Dartagnan answers `false` |
+| unreach-call | `goblint-regression/13-privatized_66-mine-W-init_true` | sv-sanitizers reaches its 30 s, Goblint ends in `unknown` | ULTIMATE GemCutter answers `true` |
+| no-overflow | `goblint-regression/04-mutex_05-lockfuns` | Goblint reaches its 30 s | ULTIMATE GemCutter answers `true` |
+| valid-memsafety | `pthread/bigshot_s` | sv-sanitizers reaches its 30 s, Goblint ends in `unknown` | Deagle answers `true`, which is delivered after ULTIMATE GemCutter has ended without a `false` (a [veto window](../../conf/bracket-mode.md#optional-a-veto-window)) |
 
-Check 8 takes the hand-over to the phase in which the answering component starts: in valid-memsafety Deagle starts in phase 2 and runs on into phase 3, so phase 1 is the phase before the hand-over.
+### The fields of `manifest.json`
 
-`goblint-regression/04-mutex_19-call_by_ptr_rc` (no-data-race, expected `false`) is the hand-over task of `goblint-1s`: Goblint `TIMEOUT` at its 1 s, then Dartagnan answers `false` and ULTIMATE Automizer's validator confirms its witness. Goblint's own run needs 54 s to end in `unknown` there, too long for the other configurations.
+| Field | Meaning |
+| --- | --- |
+| `name` | the path of the task below `c/`, without the extension |
+| `property` | the property; no-data-race if the field is missing |
+| `owners` | the components that are expected to answer the task alone, by their directories in `tools/` |
+| `validator` | the validator that has to confirm the witness, or `null` |
+| `hand_over` | `true` for a hand-over task |
+| `configurations` | the suite's own confs that run the task; no other run definition then runs it |
+| `purpose` | why the task is in the suite, and what the components do on it |
+| `origin`, `license` | the task in sv-benchmarks, and its license |
+| `sv_comp_2026`, `sv_comp_2026_source` | what the components answered in SV-COMP 2026, with their CPU time, and where these results come from |
 
-The tasks of ULTIMATE Automizer and iekke, run only when `--components` names them: ULTIMATE Automizer `true` on `ldv-races/race-4_1-thread_local_vars` (the only task of the category on which it alone answers `true`, 42 s CPU in SV-COMP 2026) and `pthread-theta/unwind2-nondet`, ULTIMATE Automizer `false` on `goblint-regression/04-mutex_50-funptr_rc` (Theta confirms) and `04-mutex_21-sound_base` (ConcurrentWitness2Test confirms), and both LP64 programs; iekke `true` on `pthread/queue` (no-overflow).
+The expected verdict and the data model are in the task's `.yml`.
 
-Why each task, in more detail, is its `purpose` in `manifest.json`. Points to keep in mind:
+### Where the tasks come from
 
-- `lp64/race-only-on-lp64` has a data race only when `sizeof(long) == 8`, so it is expected `false` under LP64, and `race-only-on-ilp32` is the same program with the indices swapped, expected `true`. A component given ILP32 reports the opposite; ULTIMATE Automizer does. In `bracket`, sv-sanitizers answers `false` on the first and finds nothing on the second, so CoOpeRace passes the data model to it. Dartagnan's tool-info module passes no data model, so for Dartagnan the tasks check only that its verdicts are the LP64 ones.
-- A configuration that starts with Goblint spends Goblint's time on every task before a phase-2 component starts, so a task on which Goblint needs long to end in `unknown` (169 s CPU time on `pthread-divine/ring_1w1r-2`) does not fit the suite's limits. Outside the hand-over tasks, the tasks were chosen with Goblint ending in `unknown` within 2 s (8 s on `libvsync/clhlock`).
-- `libvsync/clhlock` names no validator. sv-sanitizers' witness there has one target waypoint and format version 2.0, which does not pass CoOpeRace's check, so CoOpeRace prints the `false` without a witness; a valid-memsafety `false` needs none (demo mode in 2027). No 2027 validator confirms the witness within the suite's limits: ULTIMATE Automizer `svcomp27-violation` runs out of memory at 4 GB and at 7 GB, and so at the suite's 1 GB, and Theta reaches 90 s. The two other valid-memsafety tasks on which sv-sanitizers alone answers `false` in 2026 (`goblint-regression/28-race_reach_86-lists_racing-deref`, `-87-lists_racefree-deref`) fare no better: Automizer runs out of memory and Theta ends in `ERROR (frontend failed, after parsing finished)`.
+All but two are copies from [sv-benchmarks](https://gitlab.com/sosy-lab/benchmarking/sv-benchmarks) at the tag
+`svcomp26`, with the `.yml` reduced to the property of the task. The license texts are in `LICENSES/` at the root of the
+repository, and [`REUSE.toml`](../../REUSE.toml) gives the license of each file that has no header. So that the suite is
+fast, the tasks are ones that their owners answered quickly in SV-COMP 2026: within 25 s of CPU time, or within 42 s for
+ULTIMATE Automizer and iekke.
 
-## Output directory
+`lp64/race-only-on-lp64` and `lp64/race-only-on-ilp32` are written for this suite, to test that a component gets the
+data model of the task. The first program has a data race only if `long` has 8 bytes, the second only if it has 4. Both
+are LP64 tasks, so `false` and `true` are expected, and a component that assumes ILP32 answers the opposite.
 
-`out/` (git-ignored) holds `meta.json` (machine, BenchExec version, commit of the checkout and its `git describe --always --dirty`, `tools.txt`, limits, and the run definitions with their tasks), `defs/` (the generated BenchExec definitions), `verify/` and `validate/` (BenchExec's results, logs and result files), `witnesses/<run definition>/<task>.yml/witness.yml` (the witnesses that were validated), `lint/` (WitnessLint's runs), `table.txt` and `results.json`. BenchExec writes the environment of the process that starts it into every result XML. `run.py` therefore starts BenchExec without any environment variable whose name contains `TOKEN`, `SECRET`, `PASSWORD` or `KEY`, in any case (and with `TMPDIR=/tmp`); other variables are still recorded, so look through a result XML before sharing it.
+The source of each is the `.c` beside the `.i`. The `.i` is the output of `cpp -P` on x86-64 (GCC 15.2, glibc 2.43 of
+Ubuntu 26.04), for example `cpp -P race-only-on-lp64.c > race-only-on-lp64.i`. The option leaves out the line markers.
+With them, Dartagnan ends in `ERROR`: they name the `.c`, and its witness has to name positions in the `.i`.
 
-`run.py validate --out DIR` validates and checks the verification runs already in DIR; `run.py check --out DIR` only rebuilds the table and the checks, which is how a change to a check is tried without rerunning anything. Both take the run definitions and tasks from `DIR/meta.json`, not from the options that choose them, and ignore results in DIR of run definitions or tasks that `meta.json` does not list.
+## The output directory
 
-## Known limits of the suite
+`tests/integration/out/`, which Git ignores, holds
 
-- Witnesses differ from run to run (ULTIMATE Automizer's, Dartagnan's, sv-sanitizers' carry a creation time and are recomputed), and ConcurrentWitness2Test executes the program repeatedly. A task whose validator confirms one run's witness and times out on another's is a bad pick; the tasks were chosen so that the validators confirm the witnesses of the runs made when the validators were picked.
-- Goblint alone, without `--set witness.yaml.entry-types ["ghost_instrumentation"]`, writes a correctness witness whose entries carry format versions 2.1 and 2.0, which WitnessLint rejects (`lint ERROR (invalid witness syntax)` in its cells); CoOpeRace runs Goblint with the option, and its witness passes. Check 2 does not read the linter, so this is shown, not failed.
-- With `--components all`, two known results of components fail checks: iekke 2.0 ends in `unknown` on `pthread/queue`, after 822 s of CPU time in the SV-COMP 2027 pre-run (check 2 fails); and ULTIMATE Automizer `svcomp27`'s no-data-race witnesses end with one `target` waypoint, which WitnessLint rejects (check 4 fails on the `only-uautomizer` runs of its `false` tasks).
-- The data model is tested by two LP64 programs; no task of the SV-COMP `C.Concurrency` categories in the suite is LP64.
+- `table.txt`: the table and the checks as printed,
+- `results.json`: every run with its status, CPU time, memory, witness and validation, and the result of every check,
+- `meta.json`: the machine, the versions, the limits, and the run definitions with their confs and tasks,
+- `verify/`, `validate/` and `lint/`: BenchExec's results, logs and result files for the verification runs, the
+  validators and WitnessLint,
+- `witnesses/<run definition>/<task>.yml/witness.yml`: the witnesses that were checked,
+- `defs/`: the BenchExec definitions that `run.py` generates.
+
+The output of a run of CoOpeRace is in `verify/`, in the file `<run definition>.<task>.yml.log` of a `.logfiles`
+directory. BenchExec 3.35 lists every `false` of CoOpeRace as `ERROR` in its own results, because its tool-info module
+does not know the form `false(<property>)`. The suite reads the verdict from the log instead.
+
+Two commands use an existing output directory and run no verifier:
+
+- `run.py validate --out DIR` runs the validators and WitnessLint again, and then the checks.
+- `run.py check --out DIR` runs only the checks, for example after a change to one of them.
+
+Both take the runs and the tasks from `DIR/meta.json` and not from the options.
+
+BenchExec writes the environment variables of its process into every result file. `run.py` starts it without the
+variables whose name contains `TOKEN`, `SECRET`, `PASSWORD` or `KEY`. All others are recorded, so look through the
+results before you share them.
+
+## Known limits
+
+- **Two tasks can fail without a defect of CoOpeRace.** On `goblint-regression/09-regions_01-list_rc`, ULTIMATE
+  Automizer's validator can reach its time limit on Dartagnan's witness (checks 2 and 4). On `pthread/bigshot_s`,
+  sv-sanitizers uses up its 30 s of CPU time and ULTIMATE GemCutter its 60 s, so `bracket` reaches the suite's limit of
+  90 s before it delivers Deagle's `true` (checks 5 and 8). `--timelimit 120` leaves time for the answer.
+- **The result can differ from run to run.** The components compute their witnesses anew, and ConcurrentWitness2Test
+  executes the program. A validator that confirms a witness in one run can reach its time limit in another.
+- **The first-verdict mode is not tested by default.** All confs of the suite are in the bracket mode, while CoOpeRace's
+  default conf is in the [first-verdict mode](../../conf/README.md#the-first-verdict-mode).
+  `--config conf/svcomp27.json` tests it.
+- **`bracket` can hide a defect in the integration of one component**, because on many tasks several of its components
+  give the expected verdict. The `only-` runs show such a defect.
+- **IKOS-ConC, Theta and SAF have no `alone-` and `only-` runs.** They run only as part of a conf: IKOS-ConC in
+  `bracket.json`, and all three in `conf/svcomp27.json`.
+- **`bracket` has no hand-over task for no-data-race.** On the tasks of the suite, Goblint and IKOS-ConC end before they
+  reach their limits.
+- **`libvsync/clhlock` has no validator.** On the witness of sv-sanitizers, ULTIMATE Automizer's validator runs out of
+  memory even with 7 GB, and Theta's reaches its time limit.
+- **iekke does not decide `pthread/queue`**, the only task it owns. Check 2 therefore fails with `--components all` and
+  with `--config conf/svcomp27.json`, and with the latter check 5 too.
+- **WitnessLint rejects ULTIMATE Automizer's witnesses of no-data-race**, because they end with a single `target`
+  waypoint. Check 4 therefore fails with `--components all`.

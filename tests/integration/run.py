@@ -6,70 +6,18 @@
 
 """Integration suite for the components of CoOpeRace.
 
-For every component that is installed under tools/ (Goblint, Dartagnan,
-ULTIMATE Automizer, sv-sanitizers, Deagle, iekke, ULTIMATE GemCutter) the suite runs a handful of
-small tasks, each of one property (`property` in manifest.json, no-data-race
-where a task names none)
+Runs small verification tasks with each component alone and inside CoOpeRace,
+has the witnesses checked by validators, and checks the results. README.md
+beside this file says what the suite needs, how to read its result, what it
+runs and what its nine checks require.
 
-  * with the component alone, through the component's own BenchExec tool-info
-    module and the options that tools-options.json of the checkout records
-    for it (the `benchexec_toolinfo_options` of its fm-tools version; the
-    reference), under the BenchExec of the wheel in the checkout's lib/, the
-    version whose tool-info modules CoOpeRace itself imports;
-  * inside CoOpeRace with a one-component configuration (conf/only-*.json);
-  * inside CoOpeRace with each production configuration
-    (conf/bracket.json, for which the tasks were picked, or the ones
-    given with --config);
-  * inside CoOpeRace with each configuration of the suite (`configurations`
-    in manifest.json, conf/goblint-1s.json), on the tasks that name
-    it,
+    run.py [run] [OPTIONS]        run the verifiers and the validators, then the checks
+    run.py validate --out DIR     run the validators on the verification runs in DIR, then the checks
+    run.py check --out DIR        only repeat the checks on the runs in DIR
 
-validates the witness of every `false` verdict with a violation witness
-validator of the chosen witness format (by default YAML 2.2, with the
-validators proposed for SV-COMP 2027) and checks its format with the format's
-linter, and prints one table of task x configuration and the result of these
-checks (see README.md):
-
-  1  no run gives a wrong verdict
-  2  each component alone gives the expected verdict on its own tasks, and a
-     validator confirms its witness (otherwise the task is a bad pick)
-  3  inside CoOpeRace with one component, the component gives the verdict it
-     gives alone
-  4  every `false` of CoOpeRace delivers a witness file of the format, where
-     the witness table requires one for the task's property, that the
-     validator named in manifest.json confirms (where it names one) and the
-     format's linter accepts, produced by the component that answered
-  5  each production configuration and configuration of the suite gives the
-     expected verdict on every task it runs
-  6  every output of CoOpeRace follows the protocol: the verdict line last,
-     `CoOpeRace result from: X` before a true or false, each component
-     block closed, no `CoOpeRace: error:`; a `false` delivers the format's
-     witness file where the witness table requires one, and no two files of
-     one format, and a YAML witness has a version that conf/witnesses.json
-     accepts for the task's property; a `true` delivers witness.yml with
-     one accepted version where the table requires a witness for it
-  7  each component limit of the configuration (memoryLimits, cpuTimeLimits)
-     is printed with the configured value whenever that component started;
-     a phase's wall-time limit is printed with its value when it passes,
-     and a component only in that phase ends within it
-  8  in goblint-1s, the 1 s CPU-time limit ends Goblint (status
-     TIMEOUT) and a later phase gives the expected verdict
-  9  the verdict is the one the components' answers decide, and no
-     component that could still have changed it was stopped; no component
-     runs twice
-
-Every verifier, validator and ./cooperace run goes through `benchexec`.
-`validate` and `check` take the runs, the tasks and the witness format
-recorded in DIR/meta.json by `run`, and ignore the options that choose them.
-
-    run.py [run] [--out DIR] [--cooperace-dir DIR] [--validators DIR]
-                 [--config conf/x.json ...] [--components goblint,dartagnan,...]
-                 [--tasks SUBSTRING ...] [-j 14 | -N 1] [--allowed-cores 14,15]
-                 [--cores 2] [--memlimit "1 GB"] [--timelimit 90] [--walltimelimit 120]
-                 [--no-validation] [--cross] [--witness-format yaml-2.2]
-                 [--cooperace-option OPT ...] [--benchexec-args "ARGS"]
-    run.py validate --out DIR         # validate and check the verification runs in DIR
-    run.py check --out DIR            # redo the table and the checks from DIR
+`run` records the runs, their tasks and the witness format in DIR/meta.json.
+`validate` and `check` take them from there and ignore the options that choose
+them. Every verifier, validator and ./cooperace run goes through `benchexec`.
 
 Exit status: 0 when every check passes, 1 when one fails, 2 when the suite
 could not run.
@@ -99,10 +47,10 @@ TASKS = HERE / "c"
 PROPERTIES = TASKS / "properties"
 DEFAULT_PROPERTY = "no-data-race"
 
-# The components of CoOpeRace: the directory under tools/ (the key), the
-# BenchExec tool-info module and the name in conf/*.json.  The options of a
-# component run alone are those tools-options.json records for it
-# (reference_options).
+# The components that own a task: the directory under tools/ (the key), the
+# BenchExec tool-info module for the runs without CoOpeRace, and the name in
+# conf/*.json.  The options of a component run alone are those
+# tools-options.json records for it (reference_options).
 COMPONENTS = {
     "goblint": dict(module="benchexec.tools.goblint", name="Goblint"),
     "dartagnan": dict(module="benchexec.tools.dartagnan", name="Dartagnan"),
@@ -136,14 +84,14 @@ TOOL_DIRS = {
 # true).  The manifest names, per task, a validator of the chosen format, of
 # the kind of the task's expected verdict.
 #
-# yaml-2.2 is what SV-COMP 2027 requires (a violation witness in YAML format
-# 2.2, or a correctness witness in format 2.1 or higher, in witness.yml).  Its
-# validators and linter are the versions of the tracks "Validation of
-# Violation Witnesses v2" and "Validation of Correctness Witnesses v2" in
-# fm-tools, with the `benchexec_toolinfo_options` of those versions
-# (scripts/download-validators.py names them).  graphml-1.0 is what SV-COMP
-# 2026 validated, with the options of the validators' bench-defs definitions
-# `*-validate-violation-witnesses-v1.xml` at tag svcomp26.
+# yaml-2.2 is SV-COMP 2027's: YAML witnesses in witness.yml, in the versions
+# that conf/witnesses.json accepts.  Its validators and linter are the versions
+# of the tracks "Validation of Violation Witnesses v2" and "Validation of
+# Correctness Witnesses v2" in fm-tools (scripts/download-validators.py names
+# them), with the `benchexec_toolinfo_options` of those versions.  graphml-1.0
+# is what SV-COMP 2026 validated, with the options of the validators'
+# bench-defs definitions `*-validate-violation-witnesses-v1.xml` at tag
+# svcomp26.
 def graphml_producer(witness):
     """The `producer` named in a graphml witness, or None."""
     try:
@@ -586,8 +534,8 @@ def read_conf(path):
 def chosen_components(option, confs):
     """The components (keys of COMPONENTS) that `--components` chooses: the
     comma-separated list `option`, "all" for every component, or, if
-    `option` is None, the components that the production configurations
-    `confs` name, which are the components of the archive."""
+    `option` is None, those that the production configurations `confs`
+    name."""
     if option == "all":
         return list(COMPONENTS)
     if option is not None:
@@ -725,7 +673,7 @@ def verify(args, runs, cdir, out):
             continue
         tool_dir = cdir / "tools" / c
         definition = out / "defs" / f"{name}.xml"
-        # A component alone may name its witness otherwise (Deagle 4.1.0: error-witness.yml)
+        # A component alone may name its witness otherwise, such as error-witness.yml (collect_witnesses)
         write_definition(definition, comp["module"], {name: option_pairs(runs[name]["options"])},
                          limits, {name: runs[name]["tasks"]}, result_files="**/*witness.*")
         stage.add(definition, tool_dir, tool_dir, vdir, name, len(runs[name]["tasks"]),
@@ -737,7 +685,7 @@ def verify(args, runs, cdir, out):
                          {n: [("--conf", str(r["conf"]))] + option_pairs(args.cooperace_option)
                           for n, r in coop.items()},
                          limits, {n: r["tasks"] for n, r in coop.items()})
-        # ./cooperace looks for tools/ in its working directory.
+        # CoOpeRace writes its witness into the working directory, here the checkout.
         stage.add(definition, cdir, cdir, vdir, "cooperace", sum(len(r["tasks"]) for r in coop.values()))
     stage.run()
 
@@ -752,8 +700,8 @@ def collect_witnesses(results, runs, fmt, out, tasks):
     the one at the top of the result files, where CoOpeRace delivers it; a
     component run alone may write it into a directory of its own
     (Dartagnan's output/) and under a name that ends in the format's
-    (Deagle 4.1.0's error-witness.yml), so for such a run it is the first such file
-    anywhere in the result files."""
+    (error-witness.yml), so for such a run it is the first such file anywhere
+    in the result files."""
     by_id = {t["id"]: t for t in tasks}
     for (rundef, task), r in results.items():
         r["witness"] = None
@@ -960,9 +908,9 @@ def read_verdict_lines(results, runs):
     """Gives each run of CoOpeRace in `results` whose BenchExec status is
     ERROR, but whose output ends in `CoOpeRace verdict: false(<property>)`,
     that result as its status, as BenchExec's tool-info module for CoOpeRace
-    does with sosy-lab/benchexec#1337: the module of BenchExec 3.35 knows
-    only `true`, `false` and `unknown`, and gives ERROR for the `false` of
-    any property but no-data-race."""
+    does since sosy-lab/benchexec#1337: the module of BenchExec 3.35 knows
+    only `true`, `false` and `unknown`, and gives ERROR for a `false` that
+    names the property."""
     for (rundef, _task), r in results.items():
         if runs.get(rundef, {}).get("kind") in (None, "alone") or r["status"] != "ERROR":
             continue
@@ -1234,7 +1182,7 @@ def hand_over_problems(run, r, t, lines):
     """What departs, in the run `r` of task `t` with the configuration of the
     run definition `run`, from a hand-over to the phase in which the
     answering component starts (check 8; the last phase where it starts
-    there, as in a strategy of two phases; phase 2 of svcomp27's
+    there, as in a strategy of two phases; phase 2 of bracket.json's
     valid-memsafety with its veto window, where Deagle and GemCutter start
     in phase 2 and Deagle runs on into phase 3): no component of an earlier
     phase gives an answer with an entry in `answers`; a component of the
@@ -1298,8 +1246,8 @@ def hand_over_problems(run, r, t, lines):
 
 def strategy_answers(config, property_name=DEFAULT_PROPERTY):
     """The strategy for `property_name` of the configuration `config`, as
-    conf/README.md describes it: (the brackets of `answers`, each a set of
-    (name, verdict) pairs, highest first; the names of `witnesses`)."""
+    conf/bracket-mode.md describes it: (the brackets of `answers`, each a set
+    of (name, verdict) pairs, highest first; the names of `witnesses`)."""
     strategy = config.get("properties", {}).get(property_name, {})
     brackets = []
     for bracket in strategy.get("answers", []):
@@ -1313,7 +1261,7 @@ def strategy_answers(config, property_name=DEFAULT_PROPERTY):
 
 def decided(brackets, witnesses, answers, property_name=DEFAULT_PROPERTY, table=WITNESS_TABLE):
     """What CoOpeRace prints for `property_name` by the rules of
-    conf/README.md, given `answers`, each component's (verdict, has a
+    conf/bracket-mode.md, given `answers`, each component's (verdict, has a
     witness) from its `CoOpeRace answer:` line: (verdict, the component that
     supplies the witness or None, the index of the deciding bracket or None).
     The verdict is "true", "false", "unknown" or "ERROR". Where a witness can
@@ -1712,7 +1660,7 @@ def report(checks, results, runs, tasks, skipped, out, meta=None, timings=None):
              3: "CoOpeRace with one component equals the component alone",
              4: "witness of every false and of a true where one counts is confirmed, "
                 "produced by the answering component",
-             5: "production and suite configurations give the expected verdict",
+             5: "the confs with several components give the expected verdict",
              6: "every CoOpeRace output follows the protocol",
              7: "CoOpeRace prints the configured component limits and keeps the phases' wall-time limits",
              8: "on a hand-over task, the phases before the last reach a limit without an answer and the "
@@ -1763,12 +1711,12 @@ def main():
     ap.add_argument("--validators", default=os.environ.get("COOPERACE_VALIDATORS", str(REPO / "validators")),
                     help="directory made by scripts/download-validators.py (env COOPERACE_VALIDATORS)")
     ap.add_argument("--config", action="append", type=Path,
-                    help="a production configuration (JSON), any number of times; "
+                    help="run CoOpeRace with this conf (JSON), any number of times; "
                          "default: tests/integration/conf/bracket.json")
     ap.add_argument("--components", default=None,
                     help="components to run alone and with only-<component>: a comma-separated list "
-                         "of " + ", ".join(COMPONENTS) + ", or all; default: those the production "
-                         "configurations name")
+                         "of " + ", ".join(COMPONENTS) + ", or all; default: those that the confs "
+                         "given with --config name")
     ap.add_argument("--tasks", action="append", help="only tasks whose name contains this")
     ap.add_argument("--cross", action="store_true",
                     help="run every component on every task, not only on its own")
@@ -1776,8 +1724,8 @@ def main():
     ap.add_argument("--allowed-cores", default=None, help="cores BenchExec may use, e.g. 14,15")
     ap.add_argument("-N", "--parallel", type=int, default=1, help="runs at a time in each benchexec call")
     ap.add_argument("-j", "--jobs", type=int, default=None, metavar="CORES",
-                    help="cores the suite may use at a time: runs as many runs at a time as fit, "
-                         "CORES // --cores (overrides -N); BenchExec chooses the cores")
+                    help="use the first CORES of the available cores, for CORES // --cores runs "
+                         "at a time (overrides -N)")
     ap.add_argument("--cores", type=int, default=2, help="cores per run")
     ap.add_argument("--memlimit", default="1 GB", help="memory per run, verification and validation")
     ap.add_argument("--timelimit", type=int, default=90, help="CPU seconds per verification run")
