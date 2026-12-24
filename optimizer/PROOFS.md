@@ -1,195 +1,165 @@
-# Proofs of the optimizer's claims, and an audit of the code against them
+# Proofs behind the optimizer
 
-Claude Opus 5.5 (`claude-opus-5-5`), 17 November 2026. Lean v4.35.0, mathlib v4.35.0.
-Lean development: `../lean/FirstVerdict.lean` (statements in words) and `../lean/FirstVerdict/`
-(`Model`, `Order`, `Weaken`, `Examples`). Tests: `tests/test_lemmas.py`.
+Written by Claude Opus 5.5 (`claude-opus-5-5`) and revised by Claude Opus 5.6 (`claude-opus-5-6`).
 
-## Answer
+After an exhaustive search, the optimizer claims that no schedule scores higher than the one it returns, in its
+[model](README.md#the-model) and over the caps that it considers. This document says which facts behind this claim are
+proved in Lean, which part of the Python code relies on which of them, and what is only tested.
+[`../lean/README.md`](../lean/README.md) explains the Lean files and how to build them.
 
-**Proved** (no `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound` only; concrete instances by
-`decide +kernel`): the code's evaluator equals the model; order independence of the running state and the
-longest-path decomposition; the transposition cut with `eps` under the robust objective; admissibility of the node
-bound (one model and robust); fastcore's task compaction; the cap theorem with the code's `burn_bound` and the
-counterexample to the unqualified claim; the true restriction lemma, the exactness of the current
-`Evaluator.restrict`, and a machine-checked counterexample to the old restriction; monotonicity; the oracle bound
-under a slowest-model hypothesis and a counterexample without it; decomposition by property; fastcore's cap
-dominance. Time and score are rationals (the code's floats embed exactly).
+There are two kinds of proof:
 
-**Not mechanized**: the `nowrong` (never-wrong) variants of cap dominance and compaction; the equivalence of the
-event sweeps (`core._children`, `fastcore._expand`) with the bound they compute (tested, not proved); the integer
-grid arithmetic of `fastcore._grid`; float rounding (the proofs are in exact arithmetic).
+- **Facts about the model.** The engines `core.py` and `fastcore.py` are Python programs without a proof of their own.
+  Each step of their search, such as a bound or a cut, relies on a fact about schedules. These facts are proved, with
+  the exceptions [below](#what-is-not-proved). That the code uses them correctly rests on reading and on tests.
+- **A proof of a program.** `fvopt`, the engine written in Lean, is itself proved correct ([The Lean
+  engine](#the-lean-engine)).
 
-**Findings beyond the known restriction bug** (which is fixed in `portfolio.py` and proved exact now):
-1. *Fixed since the engines moved to integer ticks.* `core.caps_expressible` used `ceil(e - 1e-9)`, so an answer at
-   `e` in `(k, k + 1e-9]` got the candidate cap `k < e` and `burn_bound` was not a bound (instance in
-   `test_candidate_caps_float_edge_burn_bound`; Lean: `candCapPy_not_cover`). The candidate cap is now the exact
-   ceiling of the tick time (`candCap_cover` holds; `test_candidate_cap_covers_its_answer`), and the instance's
-   test passes instead of being an expected failure.
-2. *Fixed since the engines moved to integer ticks.* The budget comparisons were float sums, which disagreed with
-   the exact model on 88 of 100 tasks whose times sum exactly to the budget. Times, caps and the budget are now
-   integer ticks of 10 ns held exactly, so sums and comparisons are exact and the transposition table's "same set,
-   same state" holds exactly; the differential test agrees with the Lean `value` on all 300 instances.
-3. The outer oracle (`oracle_rows`: an answer counts only if it fits in the slowest model) bounds the robust value
-   only if one model is slowest. True for `1.0,1.3,1.3p` (times `1 + s·cpu` grow with `s`, the pessimistic model only
-   removes answers, guards and gate are shared); `portfolio.Evaluator` now checks it at start (`slowest_model`, in
-   ticks) and refuses otherwise, e.g. two models where neither is slower on every row (`oracle_all_needs_slowest`;
-   Python `test_oracle_needs_a_slowest_model`).
+In the code and in the Lean files a component is called a tool.
 
-## The model as the code implements it (fvlib.evaluate, core.evaluate)
+## The model in detail
 
-On a task, per step `(tool, cap, accepted)`: active iff undecided and `el < B` (strict). It decides iff its verdict
-is accepted, `e <= cap` and `el + e <= B` (an answer exactly at the budget counts), and scores its own row; else it
-adds `min(e, cap)`. An accepted answer within its cap but past the budget adds `e` and so ends the task with 0.
-`e = 1 + slack·cpu` if `cpu > 0`, else `cpu` (a guarded or 0-time row costs 0 without the 1 s); `inf` (no row, or
-out of memory in the pessimistic model) runs to the cap. Robust objective: minimum over the models. The lemmas
-assume times and caps ≥ 0 and not NaN, which the code does not check. Ties: `core.solve` keeps the first schedule
-found with the value; `optimize.canonical` then moves caps only where every task's decider stays the same in every
-model, which keeps the value (asserted there).
+`core.evaluate` and `fvlib.evaluate` implement the [model](README.md#the-model). Four details matter for the theorems:
 
-## Theorems (Lean names)
+- An answer exactly at the budget counts.
+- An accepted answer within its cap but after the budget ends the task with 0 points.
+- The time of a row is `1 + slack * cpu`. It is 0 if its CPU time is 0 or a guard rules the tool out on the task. It is
+  infinite if the row is missing or, with pessimistic memory, if the tool ran out of memory; the tool then runs to its
+  cap.
+- With several time models, the value of a schedule is the lowest of its values under them, the robust value.
 
-| name | statement (hypotheses) |
-| --- | --- |
-| `pyValue_eq` | the transcription of `evaluate` (state `el, dec, pts`) equals `value` |
-| `runS_run_iff`, `runS_run_perm` | running with elapsed `e` after steps xs iff no step `ok` and `e = Σ cost < B`; hence a function of the multiset (costs ≥ 0) |
-| `score_snoc`, `gain_perm`, `value_snoc`, `value_snoc_gain_perm` | value = sum of per-step gains, each a function of (set before, step) |
-| `value_append`, `futureV_perm` | what a completion adds depends only on the prefix's set |
-| `value_order_dependent` | the value itself depends on the order |
-| `tt_cut` | σ' a permutation of σ, `value_m σ' ≤ value_m σ + ε` ∀m ⇒ `rvalue(σ'++τ) ≤ rvalue(σ++τ) + ε` ∀τ |
-| `bound_admissible(_robust)` | ∀τ over `rest` with verdicts within options: `value(σ++τ) ≤ value σ + nodeUB σ`; robust: ≤ min_m of that |
-| `score_eq_zero_of_irrelevant` | no fitting nonzero accepted answer left on a task ⇒ it adds 0 |
-| `weak_score`, `score_earlier`, `value_weak` | lowering times / dropping non-positive steps loses at most `worstFit` of the result |
-| `rvalue_weak_burn`, `cap_theorem` | caps lowered while keeping every accepted answer, or steps with none dropped: `rvalue σ ≤ rvalue σ' + W`, `W ≥ −Σ_k burnTask` (the code's `burn_bound`) |
-| `candCap_cover` | expressible cap c (integer in [min_cap, B−2] or B), answer e ≤ c: `e ≤ max(min_cap, ⌈e⌉) ≤ c` (or B) |
-| `cap_counterexample(_all)` | schedule worth 3 with a cap of 780 between answer times; every candidate-cap schedule ≤ 1; W = 32 |
-| `value_remove_tool` | t without positive accepted answer, no other member with a negative accepted-capable answer within B ⇒ removing t does not lower the value |
-| `buggy_restriction` | the old rule drops z; {a, z} has a schedule worth 1, every schedule over {a} (any caps) ≤ 0 |
-| `valid_restrict_iff`, `Valid.mono` | tools without options never appear; schedules over S are schedules over T ⊇ S |
-| `oracle_bound`, `oracle_bound_robust` | value ≤ Σ_k max_{t∈S} positive fitting answer; robust with the all-models oracle if a slowest model exists and scores agree |
-| `oracle_all_needs_slowest` | robust value 1, all-models oracle 0 |
-| `decomposition` | weights ≥ 0: per-property optima form an optimal joint choice |
-| `cap_dominance` | c₁ ≤ c₂, no positive decision of t in (c₁, c₂], no negative fitting answer of `rest` from el + c₁ where t runs past c₁ ⇒ c₁ at least as good for every completion |
-| `mem_allScheds`, `value_le_optC` | the enumeration contains every schedule over the given cap lists; `optC` bounds them |
+The theorems assume that times and caps are not negative. The Python engines do not check this; the export to `fvopt`
+does. Among schedules of equal value, an engine returns the first one that it finds. `optimize.canonical` then moves
+each cap to the lowest candidate with which every task keeps its deciding tool in every time model, so the value stays
+the same.
 
-## Audit (files read: core.py 13:21, fastcore.py 19:27, portfolio.py 18:48; re-read at the end: unchanged)
+## Which theorem justifies which code
 
-| place | lemma | hypotheses | verdict |
-| --- | --- | --- | --- |
-| core `evaluate` | `pyValue_eq` | times ≥ 0, exact arithmetic | justified (integer ticks; finding 2 fixed) |
-| core `caps_expressible`, `Instance.caps` | `cap_theorem`, `candCap_cover` | candidate ≥ answer time | justified (exact ceiling of ticks; finding 1 fixed) |
-| core `burn_bound` | `rvalue_weak_burn` | candidates cover | justified (finding 1 fixed) |
-| core `Instance.P`, `_ub`, root bound | `bound_admissible`, `oracle_bound` | union of options, `E + el <= B` | justified |
-| core `_children` event sweep, `th + 1e-7` | `bound_admissible` | sweep = `_children_dense` (tested) | justified (tolerance only raises the bound) |
-| core `bd <= best_v + eps`, `bnds > best_v + eps` | `bound_admissible_robust` | scores on a grid coarser than eps (raw scores are integers) | justified under an assumption the code does not check |
-| core leaf update `(g + gains).min(0)` | `value_snoc` | — | justified |
-| core `seen[_tt_key(prefix)]`, `p >= ch.g - eps` | `tt_cut`, `runS_run_perm` | exact sums; loss ≤ eps per level | justified (integer ticks; finding 2 fixed) |
-| core/fastcore `_tt_key` under `max_changes`: the set and the order of ref's tools in the prefix | `tt_cut`; `changes` depends on a prefix only through its set and that order | — | justified, not mechanized (finding 4) |
-| core `_child_state` | `runS_run_iff` | — | justified |
-| core seeds (caps in candidates, `value`) | `Valid.mono` | — | justified |
-| core time-limit `open_bound` | `bound_admissible_robust`, `tt_cut` | a cut node's bound ≤ its dominator's | justified |
-| fastcore `_expand` task compaction (`CANDNZ`) | `score_eq_zero_of_irrelevant` | joint over siblings with the same `rem` | justified (nowrong part by inspection) |
-| fastcore `_expand` keep, `_unsafe` | `cap_dominance` | group = equal positive-decision counts per model; unsafe as the lemma | justified (nowrong variant by inspection) |
-| fastcore `_grid`, `_qright` | — (`c ≥ e ⇔ c ≥ ⌈e⌉` for integer c) | integer grid | justified, not mechanized |
-| fastcore `target`, `lower` cuts | `bound_admissible_robust` | — | justified (`lower` returns an empty schedule with value v, as documented) |
-| fastcore TT, leaves, sibling leaves | `tt_cut`, `value_snoc` | as core | as core |
-| portfolio `restrict` | `valid_restrict_iff` | — | justified (the earlier rule: `buggy_restriction`) |
-| portfolio cache key `_key(p, restrict, fold)` | `valid_restrict_iff` | candidate caps depend only on the tool's rows | justified |
-| portfolio `oracle_rows`, `_bound_vectors`, enumeration above `thr` | `oracle_bound_robust` | a slowest model, shared scores | justified (finding 3; the slowest model is checked at start) |
-| portfolio `ub(s)` with cached `bound` | solver certificate | — | justified |
-| portfolio `_seeds` from subsets | `Valid.mono` | — | justified |
-| portfolio `total_many`, `norm` | `decomposition` | weights `avg/NT > 0` | justified |
-| portfolio n-sets only, `free` ⊆ usable | `Valid.mono`, `valid_restrict_iff` | — | justified |
+The comment in [`../lean/FirstVerdict.lean`](../lean/FirstVerdict.lean) states the theorems about the model with their
+hypotheses. The conditions in the table are those of the [next section](#what-the-code-must-keep).
 
-Counts (after findings 1, 2 and 4 were fixed): 24 justified, 1 justified under an unchecked assumption, 0 wrong.
+| Code | Fact that it relies on | Theorem |
+|---|---|---|
+| `core.evaluate` | Its result is the value of the schedule in the model (condition 2). | `pyValue_eq` |
+| `core._cap_of_ticks`, `Instance.caps` | It is enough to try the answer times, rounded up, as caps, except for a gain of at most `core.burn_bound`. This is not one theorem; it follows from two of them by the argument in condition 1. The gain can be positive (`cap_counterexample_all`). | `cap_theorem`, `candCap_cover` |
+| `core.burn_bound` | Lowering caps without losing an accepted answer costs at most the sum over the tasks of the worst penalty that an accepted answer can bring. | `rvalue_weak_burn` |
+| `core._ub`, `core._children` and the cuts of `core.solve` against the best value so far | No completion of a prefix scores more than the prefix plus, for each running task, the best score that a remaining tool can still earn within the budget. | `bound_admissible_robust`; at the root `oracle_bound` |
+| `core.solve`: children as new best schedules | The value of a child is the value of the prefix plus the gain of the new step. | `value_snoc` |
+| `core._child_state` | A task is running after some steps if none of them decided it, and the time used is the sum of their times. | `runS_run_iff` |
+| `core.solve`: the transposition table `seen` | What a completion adds depends only on the set of the steps before it. A prefix can be skipped if a prefix with the same steps scored at least as much in every time model (condition 2). | `tt_cut`, `runS_run_perm`, `futureV_perm` |
+| `core._tt_key` under a change limit | The same, and the two prefixes have the same changes after every completion (condition 4). | not mechanized |
+| `core._changes_lb` | The changes in a prefix remain in every completion. | `changesLB_le` (of [the Lean engine](#the-lean-engine)); for moves not mechanized |
+| `core.solve`: `open_bound` after a time or node limit | The bounds of the open prefixes bound everything that was not explored. A skipped prefix is covered by the earlier prefix with the same steps. | `bound_admissible_robust`, `tt_cut` |
+| `core.solve`: seeds; `portfolio.Evaluator._seeds` | A schedule for some of the tools is a schedule for all of them. | `Valid.mono` |
+| `fastcore._expand`: tasks left out (`CANDNZ`) | A task adds nothing if no remaining tool has an accepted answer on it that fits and scores other than 0. | `score_eq_zero_of_irrelevant` |
+| `fastcore._expand`: caps left out (`keep`, `_unsafe`) | Of two caps with the same positive decisions, the lower one is at least as good, unless a remaining tool can use the time saved for an answer with a negative score. | `cap_dominance` |
+| `fastcore.solve`: `target` and `lower` | The bounds that justify the cut against the best value also justify a cut against a given value. | `bound_admissible_robust` |
+| `portfolio.Evaluator.restrict` and `_key` | A tool from which no verdict is accepted appears in no schedule (condition 5). | `valid_restrict_iff` |
+| `portfolio.Evaluator.oracle_rows`, `portfolio.search` | A schedule scores at most the sum over the tasks of the best score that one of its tools earns there (condition 3). | `oracle_bound_robust` |
+| `portfolio.search`: only sets of exactly `n` usable tools | A larger set of tools is at least as good. | `Valid.mono` |
+| `portfolio.Evaluator.total_many` | Optimal schedules of the single properties are optimal together. | `decomposition` |
 
-4. *Fixed.* Under `--near REF --max-changes K` the table was keyed by the prefix's set alone. The
-   value a completion adds depends only on the set (`futureV_perm`), but `changes(REF, σ ++ τ)` depends on the
-   order of REF's tools in σ (the moves, `|common| − LCS`). So a reordering further from REF, reached first with
-   the same score, cut the only prefix whose completions stay within K. Instance (3 tools, 3 tasks, one model,
-   `test_core.test_tt_key_under_change_limit`): A, B, C each decide one task (5, 5, 20 s, 2 points), REF = [A, B,
-   C cap 10], K = 1; the optimum 6 is [A, B, C cap 20] (one cap change), both engines returned 4 as exhaustive.
-   The key is now the set and the order of REF's tools in the prefix: two prefixes with equal keys have equal
-   changes to REF for every completion (inserted, removed and changed tools are set functions; the LCS of REF's
-   order with `so_σ ++ so_τ` depends on σ only through `so_σ`), so the cut is exact. Cap dominance was already off
-   under the limit (dominating and dominated caps differ in changes).
+## What the code must keep
 
-## Tests (`tests/test_lemmas.py`)
+The facts above hold for the code under five conditions. Each has an example that shows what goes wrong without it.
 
-Brute force on random instances (3 to 5 tools, wrong, zero-score, no-row and guarded rows, 1 to 3 models) with an
-independent evaluator (itself checked against `core.evaluate`): state and gain order independence; the transposition
-cut on `core._child_state` nodes; the bounds of `core._children` and `fastcore._expand` at random nodes against
-completions with candidate and other caps; the cap theorem over all integer caps; `fastcore._expand`'s dropped caps
-against a kept lower cap for every completion; `fastcore.solve` against brute force; `portfolio.Evaluator`: restrict
-exact, oracle bound, monotonicity; the true restriction lemma over all integer caps; the Lean counterexamples
-(restriction, caps, oracle, order) transcribed. Differential (`LEAN_DIFF=1`, about 30 s): 300 instances exported as
-Lean terms (the tick rationals) and evaluated with `value` by `lake env lean`; all 300 agree (the test asserts it).
+### 1. A candidate cap admits its answer
 
-## Rebuild
+The candidate caps are enough, except for a gain of at most `core.burn_bound`, by this argument: take any schedule with
+whole-second caps and lower each cap to the highest candidate that is not above it, or drop the step if there is none.
+Each answer within the old cap is within the new one, because its own candidate lies between its time and the old cap
+(`candCap_cover`). Such a change loses at most `core.burn_bound` (`cap_theorem`).
 
-```
-cd lean && lake build FirstVerdict
-python -m pytest -q -p no:cacheprovider optimizer/tests/test_lemmas.py   # LEAN_DIFF=1 for the differential test
-```
-The differential test writes `Diff.lean` (0.6 MB) and `diff-result.json` to `LEAN_DIFF_OUT` (default `lean-diff/`).
+For this, the answer times have to be rounded up exactly (`test_candidate_cap_covers_its_answer`). With a tolerance, as
+in `ceil(e - 1e-9)`, an answer at 100.0000000005 s would get the cap 100 s and be lost, and `core.burn_bound` would not
+bound what other caps can add (`candCapPy_not_cover`, `test_candidate_caps_float_edge_burn_bound`).
 
-## The Lean engine: the optimizer as a verified program
+### 2. Times are whole numbers
 
-Claude Opus 5.5 (`claude-opus-5-5`), 17–18 November 2026. Lean v4.35.0, mathlib v4.35.0. Code:
-`../lean/FirstVerdict/Exec/Basic.lean` (Lean core and `Std` only: model with integer times, search
-state, bounds, cap dominance, compaction, the search's fast layer, `solveBB`, `refOpt`, the never-wrong transform
-`nwInst`), `Exec/Main.lean` and `Exec/Json.lean` (JSON reader and printer, candidate caps, clock,
-`solve`/`eval`/`serve`; not verified). Proofs: `ExecProof/Scale.lean`, `Sweep.lean`, `Fast.lean`, `Search.lean`,
-`NoWrong.lean`, `Near.lean` (the change limit; code `Exec/Near.lean`). Binary `fvopt`; bridge `leanengine.py`. No `sorry`; every theorem
-below depends on `propext`, `Classical.choice`, `Quot.sound` only (`childSt_stOf`: `propext`, `Quot.sound`);
-no `native_decide`.
+Times, caps and the budget are whole numbers of ticks of 10 ns (`core.TICKS`), so sums and comparisons are exact. In
+seconds with floating-point numbers, 1.1 + 2.2 + 866.7 is 870, the budget, but 1.1 + 866.7 + 2.2 is more. Rounding would
+decide whether the last answer counts, and the time used would depend on the order of the steps, while the transposition
+table relies on equal sets of steps giving equal states.
 
-| name | statement |
-| --- | --- |
-| `runS_scale`, `valueN_eq`, `fN_eq` | with `u > 0` units per second, the integer run, evaluator and objective are `runS`, `value`, `rvalue` of the scaled model |
-| `valueN_append_le`, `exactB_adm` | the integer node bound bounds every completion (`bound_admissible` through the scaling) |
-| `Rep.child`, `Rep.cmp`, `exactB_rep`, `cb_rep`, `gain_rep` | a search state represents its prefix (per model its value and a sublist of its running tasks omitting only tasks no remaining tool can still change); child steps and compaction keep this, and all sums on it equal those on the full state |
-| `cap_dom_N`, `mem_evalKids` | cap dominance in the integer, robust form; each child of the specification `evalKids` has its objective as value, its child bound bounds every completion, a dominated child has an undominated sibling at least as good |
-| `evalKidsS_eq`, `perNew_eq`, `evalKidsF_eq` | the earlier sorted sweeps equal `evalKids` (still proved; no longer on the search's path) |
-| `Prep`, `tab_pth`, `tab_rth`, `tab_nth`, `tab_ie`, `posT_eq`, `nthT_eq`, `ubT_eq`, `negTT_eq`, `relT_eq`, `cmpT_eq`, `ustarT_eq`, `exactBT_eq` | with the tables of `mkTab` (`Prep I`: `I.tab = mkTab I`), every bound threshold read from a table row equals the specification's (`posN`, `nthr`, `ubTaskF`, `negT`, `relB`, `cmp`, `ustar`, `exactB`); entries are read only for indices in range, otherwise the functions fall back to the specification |
-| `lowIdx_iff`, `bucket_eq`, `passB_eq`, `perB_eq` | the bucket sweep: a binary search gives each item's bucket among the sorted caps, and the prefix sums of the buckets filled in one pass over the running tasks (any order) are, per cap, the sums of the items with key `≤` the cap; so one model's gains, child bounds and positive counts are `gainAux`, `cbAux`, `posCntAux` at every cap |
-| `evalKidsB_eq` | the search's children (`evalKidsB`) are exactly `evalKids` (values, child bounds, dominators), each paired with its values per model (`childG`) |
-| `ubSumT_eq`, `aboveT_eq`, `stepRunT_eq`, `childStT_eq`, `kidStepT_eq`, `mem_candsAtT` | a candidate's node-bound test and child state computed from the carried values equal `exactAboveP` and `childSt`, so the search's child step is `kidStep`; the candidates are the children that pass the cut, in some order |
-| `mapS_eq`, `zipWithS_eq`, `colZipS_eq`, `minZipS_eq`, `sortCapsT_eq` | the plainly recursive list functions and the sort that skips sorted input are the library ones |
-| `childG_eq`, `exactAboveP_eq` | a candidate's values and node-bound test computed from the parent equal those of the built child |
-| `tt_cover` | a table entry with the same steps and at least the values in every model covers the prefix (`futureV_perm`) |
-| `dfs_spec` | under `Prep I`, the search keeps an attained incumbent and a sound table; every completion is at most `max(incumbent, L, openB)`, where `openB` is the largest bound of a subtree left unexplored by the stop request or node limit |
-| `solveBB_correct` | `solveBB` (which computes the tables, `withTab_prep`) returns a schedule with the listed options and candidate caps and `rvalue` equal to the value; complete or not, every such schedule has `rvalue ≤ max(value, L, openB)`; if complete, `≤ max(value, L)` (without `L`: the maximum) |
-| `solveNW_correct`, `refNW_correct` | never-wrong: on `nwInst I` (wrong rows score `-(1 + nK·Σ|score|)`) the returned schedule decides nothing wrongly in any model, its value in `I` is the returned value, and no wrong-free schedule is better (with the same open-bound and early-stop forms) |
-| `changesN`, `changesLB_le` | `changesN ref σ` is `core.changes` (the same formula: inserted + removed + cap and verdict changes + `|common| − LCS`, LCS by the same table; equal by the differential tests, not proved to be the least number of moves); `changesLB` (inserted + changed of a prefix) is at most `changesN` of every extension |
-| `lowV_lt` | `-(1 + nK·Σ|score|)` is below every schedule's value |
-| `dfsF_spec` | the search with leaves accepted only if `feas` holds and prefixes cut only where `prune` implies no feasible extension: the incumbent is a feasible schedule with its value or the low start, and every feasible completion is at most `max(incumbent, L, openB)` (any `feas`, `prune`) |
-| `solveNear_correct` | `solveNear` returns either a schedule with the listed options and candidate caps, within `K` changes of `ref`, whose `rvalue` is the value, or none (value below every schedule's); complete or not, every such schedule within the limit has `rvalue ≤ max(value, L, openB)`; if complete, `≤ max(value, L)` |
-| `serve_prep`, `refOpt_correct` | `serve` calls `solveBB` on the restricted (and, for never-wrong, transformed) instance, so `solveBB_correct` and `solveNW_correct` cover it; the enumeration returns the maximum and a schedule attaining it |
+The search rounds only when it converts the times of the table to ticks. This changes nothing if the CPU times are in
+microseconds and the slack has at most two decimals. `fvlib.evaluate`, which computes the scores of the reports, uses
+floating-point seconds.
 
-`dfs_spec` and `solveCore_spec` assume `Prep I` (the tables). `solveBB` computes them, and `serve` calls `solveBB`
-(`serve_prep`).
+### 3. With several time models, one is the slowest
 
-Devices of the search (all in the default binary; none is unverified):
+`portfolio.py` compares sets of tools by the best answer for each task that fits the budget in the slowest time model.
+This bounds the robust value only if one model is the slowest on every row: its times are at least those of every other
+model, and every answer in it is also one in the others. Without such a model, even the bound that counts the answers
+that fit in every model can be 0 where the robust value is 1 (`oracle_all_needs_slowest`,
+`test_oracle_needs_a_slowest_model`). `portfolio.slowest_model` checks the condition at the start and refuses other
+models. The models `1.0,1.3,1.3p` satisfy it: a higher slack only lengthens times, and pessimistic memory only lengthens
+times and removes answers.
 
-| device | status |
-| --- | --- |
-| node bound at a candidate, model by model, from the parent's lists and the carried values | verified (`exactB_adm`, `exactAbove_iff`, `exactAboveP_eq`, `aboveT_eq`) |
-| child bound at the parent (two events per task), by the bucket sweep | verified (`cb_model`, `perB_eq`, `evalKidsB_eq`) |
-| bound thresholds, relevance and cap-dominance thresholds from per-instance tables | verified (`Prep`, `posT_eq` … `ustarT_eq`) |
-| cap dominance (fastcore `_keep`) | verified (`cap_dom_N`, `domWalk_spec`, `mem_evalKids`) |
-| relevance compaction (fastcore `CANDNZ`, per model) | verified (`Rep`, `cmpT_eq`) |
-| leaves raise the incumbent; candidates by child bound, at the root the 16 best re-ordered by exact bound | verified (any order: `mem_candsAtT`) |
-| transposition table (at most `--tt-max` keys, default 300000) | verified (`tt_cover`, `TTInv`); `--no-tt` turns it off |
-| warm start, early stop (`target`, `lower`), node limit, open bound | verified (`solveBB_correct`) |
-| time limit `--time-limit-ms`: a stop function asked at every node | verified for every stop function; it reads the clock through `implemented_by` (`Main.lean`), the only unverified part; `leanengine` kills the process group 10 s after the limit |
-| never-wrong objective (`--nowrong`, `serve` field `nowrong`) | verified (`solveNW_correct`); cap dominance stays sound because wrong rows have negative scores |
-| change limit (`fvopt solve --near REF.json --max-changes K`, `leanengine.solve(ref=, max_changes=)`) | verified (`solveNear_correct`): a separate search `solveNear`, without the transposition table and cap dominance; not with `--nowrong`, not in `serve` |
+### 4. Under a change limit, the table key contains an order
 
-The trusted base besides the kernel: the Lean compiler and runtime (including `Std.HashMap`, `Array.ofFn`,
-`Array.modify`, and the `@[csimp]` replacements of `List.mergeSort`, `filterMap`, `flatMap`), `Main.lean` and
-`Json.lean` (JSON reading and printing; the candidate caps, which the theorems take as given lists: `candCap_cover`
-and `cap_theorem` relate them to all expressible caps; `serve`'s restriction to a tool subset, which empties the
-other tools' options; the clock), and the bridge (export of `core.Instance.Et` ticks and `OK` flags, mapping back of
-schedules). Values are `Int` and times `Nat` (arbitrary precision: small values are unboxed scalars in the
-generated C, larger ones fall back to big numbers), so there is no machine-integer overflow to exclude.
-`tests/test_leanengine.py` checks the whole path against `core`, including never-wrong.
+With `--near REF --max-changes K`, the set of steps is not enough as the key of the transposition table, because the
+number of moves from REF depends on their order. The key is therefore the set together with the order of those tools
+that REF has.
+
+In the example of `test_tt_key_under_change_limit`, the tools A, B and C decide one task each, after 5, 5 and 20 s, for
+2 points. REF is A, B, C with a cap of 10 s for C, and `K` is 1. The best schedule within the limit is A, B, C with a
+cap of 20 s for C and scores 6. With the set alone as the key, the prefix B, A would cut the prefix A, B if it came
+first. But B, A already contains a move, so C with another cap cannot follow it within the limit, and the search would
+return 4.
+
+The key is sufficient. Which tools are added, removed or changed depends only on the set. The number of moves is the
+number of common tools minus the length of the longest common subsequence of the two orders, and the prefix contributes
+to it only the order of REF's tools. Cap dominance is switched off under a change limit, because the two caps that it
+compares can differ in their changes.
+
+### 5. Tools without a positive answer stay
+
+`restrict` leaves out only tools from which no verdict is accepted. A tool that never scores can still be useful: it can
+decide a task with 0 points before another tool answers wrongly (`buggy_restriction`,
+`test_buggy_restriction_counterexample`). Leaving it out is right if no other tool has an accepted wrong answer within
+the budget (`value_remove_tool`).
+
+## What is not proved
+
+| Claim about the Python code | What supports it |
+|---|---|
+| The sweeps in `core._children` and `fastcore._expand`, which compute the bounds for all caps of a tool at once, give the bound of the theorem. | tests against the direct computation, `core._children_dense` (`test_event_sweep_bound_equals_dense_matrices`, `test_children_equal_core`) |
+| `fastcore._grid` and `_qright` find the right positions in the grid of caps. | `test_children_equal_core` |
+| Under a change limit, the table key and the bound on the changes cut no schedule that is needed. | condition 4; tests against brute force (`test_never_wrong_and_change_limit`, `test_tt_key_under_change_limit`) |
+| For the never-wrong objective, the tasks and caps that `fastcore.py` leaves out do not matter. For `fvopt` this is proved. | tests against `core.py` and brute force (`test_equals_core_synthetic`, `test_equals_brute_force_and_change_limit`) |
+| The candidate caps are enough, except for a gain of at most `core.burn_bound`. | the argument in condition 1; tests against all whole-second caps (`test_cap_theorem_with_burn_bound`). On a grid of several seconds, as in [`gridopt.py`](../derivations/svcomp27/gridopt.py), the argument is the same, but `candCap_cover` is stated for whole seconds only. |
+| The search is exact under the time model `--robust final`. The Lean model has no costs at the start and no overruns at the caps. | tests against brute force (`test_additive_terms`) |
+| Comparisons with the tolerance `eps` (10⁻⁶) lose nothing. | The scores of SV-COMP are whole numbers. The Python engines do not check this; the export to `fvopt` does. |
+
+`tests/test_lemmas.py` checks the theorems on the Python code: it compares the code with brute force on small random
+instances that contain wrong, unconfirmed, missing and guarded rows. One test compares `core.evaluate` with the Lean
+definition of `value`; it needs `LEAN_DIFF=1` and `lake build` in `../lean`. [README.md](README.md#tests) says how to
+run the tests.
+
+## The Lean engine
+
+[`../lean/README.md`](../lean/README.md) states the [main theorem](../lean/README.md#the-main-theorem) about `fvopt`,
+`solveBB_correct`, and [what is not proved](../lean/README.md#what-is-not-proved) about the program. This table lists
+the theorems behind the parts of its search. The search is in `Exec/Basic.lean` and `Exec/Near.lean` of
+`../lean/FirstVerdict/`. The proofs are in `ExecProof/`, where a comment at the top of each file summarizes it.
+
+| Part of the search | What is proved | Theorems |
+|---|---|---|
+| whole numbers instead of seconds | With `u > 0` units per second, the run, the evaluator and the objective are those of the scaled model. | `runS_scale`, `valueN_eq`, `fN_eq` |
+| the state of a node | It represents its prefix: per time model the value, and the running tasks without those that no remaining tool can change (`CANDNZ` in `fastcore.py`). | `Rep`, `Rep.child`, `cmpT_eq` |
+| the bound of a node | No completion is above it. | `exactB_adm`, `exactAbove_iff` |
+| the children of a node, for all caps in one pass over the tasks (the bucket sweep) | Their values and bounds are those of the specification `evalKids`, and the bounds hold for every completion. | `perB_eq`, `evalKidsB_eq`, `mem_evalKids`, `cb_model` |
+| faster computation: thresholds from tables that are computed once per instance, and the bound test and the state of a child from its parent | It gives the same children as `evalKids`. | `cmpT_eq`, `childG_eq`, `exactAboveP_eq`, `kidStepT_eq` |
+| cap dominance (`keep` in `fastcore._expand`) | A child that is left out has a sibling that is kept and at least as good for every completion. | `cap_dom_N`, `domWalk_spec`, `mem_evalKids` |
+| the order of the children: by their bounds, at the root the best 16 by the bounds of their own states | Any order is correct. | `mem_candsAtT` |
+| the transposition table, with at most `--tt-max` keys (off with `--no-tt`) | An entry covers every prefix with the same steps and no higher value in any time model. | `tt_cover`, `TTInv` |
+| the whole search with seeds, early stop (`target`, `lower`), node limit and time limit | The main theorem. It holds for every function that the search asks whether to stop. | `dfs_spec`, `solveBB_correct` |
+| the never-wrong objective (`--nowrong`) | The result is the best schedule without a wrong decision in any time model. Wrong rows get a large penalty, so cap dominance stays correct. | `solveNW_correct`, `refNW_correct` |
+| the change limit (`--near`, `--max-changes`), a search without transposition table and cap dominance | The result is the best schedule within `K` changes, if there is one. The changes are counted by the formula of `core.changes`; that this is the least number of changes is not proved. | `changesLB_le`, `lowV_lt`, `dfsF_spec`, `solveNear_correct` |
+| `serve` | The theorems about `solveBB` apply to the instance restricted to the tools of the request. | `serve_prep` |
+| `--ref` | The enumeration returns an optimal schedule. | `refOpt_correct` |
+
+Values are `Int` and times are `Nat`, which cannot overflow. Besides the compiler, the program relies on the compiled
+code of Lean's library, in particular `Std.HashMap`, `Array.ofFn`, `Array.modify` and the replacements (`@[csimp]`) of
+`List.mergeSort`, `filterMap` and `flatMap`. `leanengine.py` ends the process 10 s after the time limit if it has not
+stopped by itself. `tests/test_leanengine.py` compares the whole path, including export and import, with `core.py`.
