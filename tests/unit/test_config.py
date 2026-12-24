@@ -35,8 +35,8 @@ VALID_MEMSAFETY = {
     "answers": [["Goblint:true"], ["Deagle:false", "sv-sanitizers:false"], ["Deagle:true"]],
     "witnesses": ["Deagle", "sv-sanitizers"],
 }
-# The same two strategies of the bracket conf (BRACKET_CONF), which conf/README.md
-# shows: IKOS-ConC in no-data-race, Deagle and ULTIMATE GemCutter in phase 2 of valid-memsafety.
+# The same two strategies of the bracket conf (BRACKET_CONF), of which conf/bracket-mode.md
+# shows the first: IKOS-ConC in no-data-race, Deagle and ULTIMATE GemCutter in phase 2 of valid-memsafety.
 BRACKET_NO_DATA_RACE = {
     "phases": [{"tools": ["Goblint", "IKOS-ConC"], "wallTimeLimit": 120}, ["Dartagnan"]],
     "cpuTimeLimits": {"Goblint": 30, "IKOS-ConC": 60},
@@ -124,12 +124,12 @@ def test_the_conf_readme_shows_the_order_and_the_limits_of_the_default_conf():
             int(1.5 * strategy["cpuTimeLimits"][phase["tools"][0]] + 15) for phase in strategy["phases"]]
 
 
-def test_the_conf_readme_shows_the_bracket_conf_whose_strategies_this_file_loads():
-    text = (ROOT / "conf" / "README.md").read_text()
-    block = re.search(r"### An example of the mode\n.*?```json\n(.*?)```", text, re.DOTALL).group(1)
+def test_the_bracket_mode_document_shows_a_strategy_of_the_bracket_conf_whose_strategies_this_file_loads():
+    text = (ROOT / "conf" / "bracket-mode.md").read_text()
+    block = re.search(r"```json\n(.*?)```", text, re.DOTALL).group(1)
     shipped = json.loads(BRACKET_CONF.read_text())
 
-    assert json.loads(block) == shipped
+    assert json.loads(block) == {"properties": {"no-data-race": shipped["properties"]["no-data-race"]}}
     assert shipped["properties"]["no-data-race"] == {**BRACKET_NO_DATA_RACE, "runCpuTimeBudget": 870}
     assert shipped["properties"]["valid-memsafety"] == {**BRACKET_VALID_MEMSAFETY, "runCpuTimeBudget": 870}
 

@@ -1,41 +1,25 @@
-# Confs: a strategy per property
+# CoOpeRace's configuration files (confs)
 
-A conf tells CoOpeRace, for each property, which components run and when, with which limits, and which of their
-verdicts it accepts. It is a JSON file in this directory; the optimizer (`../optimizer/`) writes the first-verdict
-confs, and [`../derivations/svcomp27/`](../derivations/svcomp27/README.md) computes one from the SV-COMP 2027 pre-run
-table.
+A conf is CoOpeRace's configuration file, in JSON. For each property, it holds a *strategy*: which components (the
+verifiers that CoOpeRace runs) run, in which order and with which limits, and which of their verdicts are accepted.
+`./cooperace` reads `conf/svcomp27.json` from its own directory, or the conf given with `--conf`, a path relative to the
+working directory.
 
-## The files in this directory
+A strategy is in one of two modes, which differ in how the result is decided:
 
-| file | what it is |
-|---|---|
-| `svcomp27.json` | the default conf, submitted to SV-COMP 2027 ([below](#the-default-conf-confsvcomp27json)): the optimum for the SV-COMP 2027 pre-run table with caps on a 5-second grid, eight components (all but sv-sanitizers), in the first-verdict mode |
-| `witnesses.json` | not a conf: the witness table ([below](#the-witness-table-confwitnessesjson)); `witness-modes/strict.json` is its strict form |
+- In the **first-verdict mode**, the first accepted verdict is the result and ends the run. The default conf uses only
+  this mode: its components run one after another, each up to a CPU-time limit of its own, its *cap*. The order and the
+  caps together are the *schedule* of the property. The [optimizer](../optimizer/README.md) writes confs in this mode.
+- In the **bracket mode**, the verdicts are ranked by trust, and a verdict waits for the components that could still
+  overrule it. [`bracket-mode.md`](bracket-mode.md) describes this mode.
 
-A conf of the bracket mode is `../tests/integration/conf/bracket.json`, the example of [that mode](#an-example-of-the-mode)
-and the conf of the integration suite. The rules for the competition's limits are tested on both confs
-(`tests/unit/test_config.py`), and the components the default conf runs in `tests/unit/test_registry.py`.
-
-## Which conf runs
-
-`./cooperace` reads the conf given with `--conf`, a path relative to the working directory; without it, it reads
-`conf/svcomp27.json` from its own directory.
-
-The SV-COMP archive (`make svcomp`, `../scripts/svcomp-dist.sh`) carries the same conf and the components of
-`tools.txt`. `CONF_VARIANT=NAME` packs `conf/svcomp27-NAME.json` in its place, packs the components of
-`tools-pool.txt` that it runs, and ends the archive's `VERSION` with `conf-NAME`. The build accepts only a submission
-conf (`../scripts/sv-comp/submission-conf.py`): every property in the first-verdict mode, no `vetoWindows`, and every
-component bounded by a CPU-time limit or by the wall-time limit of its last phase. `ALLOW_BRACKET_CONF=1` builds an
-archive with a conf of the bracket mode for comparison; its `VERSION` ends in `bracket-conf`.
+This document describes the default conf, the first-verdict mode, and the keys and limits that both modes share. It also
+describes `witnesses.json`, the [witness table](#the-witness-table-confwitnessesjson), which says which verdicts need a
+witness.
 
 ## The default conf: `conf/svcomp27.json`
 
-The conf submitted to SV-COMP 2027 is in the [first-verdict mode](#the-first-verdict-mode), with `witnessLint`. Every
-phase runs one component with 90% of the run's memory, the CPU-time limit below and a wall-time limit of 1.5 times
-that plus 15 s. The CPU-time limits of a property add up to more than the run's budget of 870 s, which ends the
-schedule: a component near the end gets what the ones before it left.
-[`../derivations/svcomp27/`](../derivations/svcomp27/README.md) computes the order, the limits and the accepted
-verdicts from the pre-run table.
+This is the conf submitted to SV-COMP 2027. For each property, the components run one after another:
 
 | Property | Components in the order they run, each with its CPU-time limit in seconds |
 |---|---|
@@ -44,212 +28,247 @@ verdicts from the pre-run table.
 | no-overflow | Theta 20, iekke 285, SAF 15, ULTIMATE GemCutter 330, Dartagnan 205, Goblint 15 (`true` only), Deagle 20 |
 | valid-memsafety | Goblint 15 (`true` only), SAF 15 (`true` only), Theta 370, Deagle 30, ULTIMATE GemCutter 415, Dartagnan 105, iekke 490 |
 
-`ignoreIfCalls` drops Deagle's answers where the program calls a barrier function, `pthread_once` or
-`pthread_mutexattr_settype`, which its library model does not model; Dartagnan's in no-data-race and unreach-call where
-it calls a barrier function; and Dartagnan's `true` in no-data-race where it calls `pthread_mutexattr_settype`.
+- **Accepted verdicts.** Both verdicts of a component are accepted, except where the table says `true` only. Where
+  SV-COMP requires a witness, a file with evidence for the verdict, the witness has to pass
+  [WitnessLint](#witnesslint-the-check-of-the-competition), the competition's check of these files.
+- **CPU time.** The run has a budget of 870 s; SV-COMP allows 900 s. The caps of a property add up to more than the
+  budget. A component that ends before its cap leaves time for the later ones, and a component near the end gets only
+  what is left.
+- **Wall time.** A component that waits without using CPU time is ended after its cap plus 30 s, or after 1.5 times its
+  cap plus 15 s if the cap is below 30 s.
+- **Memory.** Each component can use up to 90% of the run's memory.
+- **Library functions.** Deagle and Dartagnan mishandled some library functions in the pre-runs, the organizers' runs
+  before the competition, so CoOpeRace skips them on programs that call these functions
+  ([`ignoreIfCalls`](#optional-ignoring-an-answer-when-the-program-calls-a-function)). Deagle is skipped if the program
+  calls a barrier function (`pthread_barrier_init`, `_wait` or `_destroy`), `pthread_once` or
+  `pthread_mutexattr_settype`. Dartagnan is skipped in no-data-race and unreach-call if the program calls a barrier
+  function. In no-data-race, its `true` is also ignored if the program calls `pthread_mutexattr_settype`.
 
-## The format
-
-A conf is a JSON object whose only key is `properties`, which maps a property to its strategy. A strategy is an object
-with these keys:
-
-| key | value |
-|---|---|
-| `phases` | required: when each component runs ([`phases`](#phases-when-each-tool-runs)) |
-| `answers` | required: the accepted verdicts; one set in the first-verdict mode, a list of brackets ranked by trust otherwise ([`answers`](#answers-whose-verdict-wins)) |
-| `witnesses` | required in the bracket mode, refused in the first-verdict mode: whose witness is delivered ([`witnesses`](#witnesses-whose-witness-is-delivered)) |
-| `cpuTimeLimits` | a component's CPU-time limit in seconds, its cap ([below](#optional-a-cpu-time-limit-per-tool)) |
-| `memoryLimits` | a component's memory limit, bytes or a percentage of the run's ([below](#optional-a-memory-limit-per-tool)) |
-| `runCpuTimeBudget` | the run's CPU-time budget in seconds, 870 in both confs ([When a tool is stopped](#when-a-tool-is-stopped)) |
-| `ignoreIfCalls` | entries of `answers` dropped when the program calls a function ([below](#optional-ignoring-an-answer-when-the-program-calls-a-function)) |
-| `vetoWindows` | bracket mode only: an answer that waits for a component that can veto it ([below](#optional-a-veto-window)) |
-| `firstVerdict` | `true` for the first-verdict mode, `false` or absent for the bracket mode ([below](#the-first-verdict-mode)) |
-| `witnessLint` | first-verdict mode only: WitnessLint checks a required witness ([below](#the-first-verdict-mode)) |
-
-A component that reads its budget from an environment variable (iekke reads `DEAGLE_BUDGET`) is told what is left of
-`runCpuTimeBudget` when it starts, in whole seconds rounded up (`ComponentSpec.budget_variable` in
-`../src/cooperace/components.py`).
-
-Components are named by their names in `REGISTRY` (`../src/cooperace/components.py`); the two confs use `Goblint`,
-`sv-sanitizers`, `IKOS-ConC`, `Dartagnan`, `Deagle`, `ULTIMATE GemCutter`, `Theta`, `SAF` and `iekke`.
-
-The properties are named as the property files of sv-benchmarks are: `unreach-call`, `no-overflow`, `valid-memsafety` and `no-data-race`. CoOpeRace recognizes the property of a task from the formulas in the property file given with `--prop`, with white space and the order of the formulas ignored, never from the file's name or the task's path (`src/cooperace/properties.py`):
-
-| Property | Formulas of the property file |
-| --- | --- |
-| `unreach-call` | `CHECK( init(main()), LTL(G ! call(reach_error())) )` |
-| `no-overflow` | `CHECK( init(main()), LTL(G ! overflow) )` |
-| `valid-memsafety` | `CHECK( init(main()), LTL(G valid-free) )`, `CHECK( init(main()), LTL(G valid-deref) )` and `CHECK( init(main()), LTL(G valid-memtrack) )` |
-| `no-data-race` | `CHECK( init(main()), LTL(G ! data-race) )` |
-
-A property the conf gives no strategy for is refused before any tool starts, so a conf can leave out a property it should not answer. `conf/svcomp27.json` has a strategy for each of the four.
-
-## `phases`: when each tool runs
-
-`phases` is a list of phases, run in order. A phase is a list of tool names, or an object `{"tools": [...], "wallTimeLimit": s}`.
-
-- **A tool listed in consecutive phases keeps running across their boundary** and is not restarted. A tool may not be listed in two phases that are not consecutive.
-- **The next phase starts** when every tool of the current phase that is not in the next one has ended, or when the phase's wall-time limit passes. A tool has ended when it answered, gave up, reached its limit, or was stopped.
-- **A phase's wall-time limit** is a deadline in seconds counted from when the phase starts. When it passes, CoOpeRace stops every tool of the phase that is not also in the next phase, and the next phase starts; tools continuing into the next phase are not affected. In the last phase, it stops every tool still running. A phase without it runs until the run's own limits. It is needed because a CPU-time limit does not end a tool that waits without using CPU time. A tool with a CPU-time limit also has BenchExec's wall-time limit of that limit plus 30 s, so a phase limit longer than that never ends it (see "Known limits").
-
-## Optional: a CPU-time limit per tool
-
-`cpuTimeLimits` maps a tool name to a positive CPU-time limit in seconds for that tool alone (`{"Goblint": 30}`). It is the limit of the cpu cgroup of the tool's `RunExecutor` run, which counts all the tool's processes together: for Goblint, all levels of its portfolio. It counts from the tool's start, whichever phases the tool spans. When the tool reaches it, BenchExec kills every process of the tool (about 0.6 s late, when its time-limit check next runs), and the tool's status is `TIMEOUT`. A tool ended by its limit counts as `unknown` in its brackets.
-
-Both limits can be given for any tool of the strategy they are in. In a conf, each strategy has its own `memoryLimits` and `cpuTimeLimits`, which name tools of that strategy's phases and apply only when that strategy runs. Both are limits of a cgroup of the tool's run, which BenchExec makes inside its own container under cgroups v2, where CoOpeRace runs ([`../docs/running.md`](../docs/running.md)). BenchExec has no fallback for either: where it finds no memory or cpu cgroup, it refuses to start a tool with that limit, and the tool's status is `ERROR (RunExecutorError: ...)`.
-
-## Optional: a memory limit per tool
-
-`memoryLimits` maps a tool name to a memory limit for that tool alone, either a positive number of bytes (`4000000000`) or a percentage above 0 and at most 100 of the memory limit of the whole run (`"70%"`), which CoOpeRace reads from its cgroup (`memory.max` under cgroups v2, `memory.limit_in_bytes` under cgroups v1). It is the limit of the memory cgroup of the tool's `RunExecutor` run, which counts all the tool's processes together, the memory they hold resident and the files its container writes to its tmpfs. When the tool reaches it, BenchExec kills every process of the tool, and the tool's status is `OUT OF MEMORY`; the other tools keep running with the memory it used. Without it, one tool reaching the run's limit ends the whole run. A percentage is ignored when no cgroup limit is found.
-
-## The task limit of every tool
-
-Every tool runs with a limit on its tasks, its processes and threads together: the `pids.max` of the cgroup of the tool's `RunExecutor` run. It is not a key of the conf, which cannot change it: it is the `task_limit` of the tool's entry in the registry (`REGISTRY` in `src/cooperace/components.py`), 1024 tasks (`TASK_LIMIT`) for every tool, and 2048 (`PROGRAM_TASK_LIMIT`) for sv-sanitizers, SAF and iekke, which run the task's program: the program's threads are their tasks. Before a tool starts, CoOpeRace prints `Task limit of <tool>: <n> tasks`. When the tool has reached its limit, none of its processes can create another process or thread (`fork` and `pthread_create` fail with `EAGAIN`); nothing is killed, and the tool's status is whatever it makes of that. The other tools and CoOpeRace keep their tasks.
-
-The limit is there for programs that create threads without bound (`while (1) pthread_create(...)`): the competition's BenchExec options set no task limit of the run, so without it those tasks come out of whatever limit the machine has, which every run on the machine shares. The limits of the tools of each phase of the default conf and of the integration suite's `bracket.json` add up to at most 4096, so that in a run limited to 5000 tasks, as [`../docs/running.md`](../docs/running.md) runs CoOpeRace, CoOpeRace keeps 900 tasks of its own when every tool reaches its limit; a test requires it of every phase.
-
-The limit needs the `pids` controller in the cgroup in which BenchExec makes the tools' cgroups, which BenchExec delegates to its runs where the machine has it. Where it is missing, or BenchExec cannot use it (under cgroups v1 a `pids` hierarchy that CoOpeRace may not write), the tools run without a task limit, and CoOpeRace prints `Task limit of <tool>: none (no pids cgroup controller found for <n> tasks)`. Where BenchExec refuses a tool's run with the limit all the same, before the tool starts (it cannot use the controller, or cannot write `pids.max`), the tool runs once more without the limit, after a line `CoOpeRace: running <executable> once more without its limit of <n> tasks: <BenchExec's reason>`, rather than end without a verdict.
-
-## Optional: ignoring an answer when the program calls a function
-
-`ignoreIfCalls` maps an entry of `answers` (`"Name:true"`, `"Name:false"`, or `"Name"` for the entries of Name that `answers` has) to a non-empty list of C function names. Before the strategy runs, CoOpeRace reads the task's program file: if it calls one of the names, the entry is dropped from `answers`, with a line `CoOpeRace: the task calls f: Name:verdict is ignored`. A bracket left empty is dropped; a tool left without an entry is dropped from the phases, from `witnesses` and from the limits, and a phase left empty is dropped. If no entry is left, no tool runs and the verdict is `unknown`. A call is the name followed by `(` where an expression or a statement can start (after `;`, `{`, `}`, `=`, `(`, `,`, `!`, `&`, `|`, `?`, `:`, `)` or `return`), so a declaration such as glibc's `extern int pthread_once (...)` in a preprocessed file is no call (`config.called_functions`). This is a guard against a component's known modelling gap, not an analysis: a call through a macro or a function pointer is not seen.
+The order, the caps and the accepted verdicts are computed: among the schedules with caps in multiples of 5 s, they have
+the highest score that the optimizer's model predicts from the results of the pre-runs.
+[`../derivations/svcomp27/`](../derivations/svcomp27/README.md) has the commands.
 
 ## The first-verdict mode
 
-`"firstVerdict": true` in a strategy turns off the rules of brackets, witness suppliers and veto windows for that property. The first component that gives an accepted verdict decides, and CoOpeRace delivers that verdict at once with that component's own witness. No answer is held, nothing is concluded at a timeout, and no witness of another component is taken. The other keys keep their meaning: `phases`, `cpuTimeLimits`, `memoryLimits`, `runCpuTimeBudget` and `ignoreIfCalls`. The tools in the strategy below are an example only:
+`"firstVerdict": true` puts a strategy in this mode. This example is a simplified form of the default conf, with three
+components for one property:
 
 ```json
 {
     "properties": {
         "no-data-race": {
-            "firstVerdict":  true,
-            "phases":        [{"tools": ["Goblint", "IKOS-ConC"], "wallTimeLimit": 120}, ["Dartagnan"]],
-            "cpuTimeLimits": {"Goblint": 30, "IKOS-ConC": 60},
-            "memoryLimits":  {"Goblint": "35%", "IKOS-ConC": "30%", "Dartagnan": "80%"},
+            "firstVerdict":     true,
+            "witnessLint":      true,
+            "phases":           [{"tools": ["IKOS-ConC"], "wallTimeLimit": 52},
+                                 {"tools": ["Deagle"], "wallTimeLimit": 172},
+                                 ["Goblint"]],
+            "answers":          [["IKOS-ConC", "Deagle", "Goblint:true"]],
+            "cpuTimeLimits":    {"IKOS-ConC": 25, "Deagle": 105},
+            "memoryLimits":     {"IKOS-ConC": "90%", "Deagle": "90%", "Goblint": "90%"},
             "runCpuTimeBudget": 870,
-            "answers":       [["Goblint:true", "IKOS-ConC:false", "Dartagnan"]]
+            "ignoreIfCalls":    {"Deagle": ["pthread_once"]}
         }
     }
 }
 ```
 
-- **`answers` is one bracket**, the set of accepted entries (`Tool`, `Tool:true`, `Tool:false`). A verdict without an entry is recorded in the log (`... has no entry in answers: ignored`), and the run goes on as if the tool had given none.
-- **An accepted answer is a definite verdict together with a witness of its own that has the kind, version and property the rules ask for.** Where the witness table requires a witness for the property and verdict (`required: true`), the verdict counts only if the tool's own witness passes the check of [`witnesses`](#witnesses-whose-witness-is-delivered). The check is the same as outside the mode, and no validator runs. Otherwise the log says `..., no witness that passes the check, which the verdict needs: ignored in the first-verdict mode` (or `no witness file`), and the run goes on: a later tool can still answer with its own verdict and its own witness. Where the table has `null` or `required: false`, the verdict counts. It is delivered with the tool's own witness if that passes the check, and without a witness otherwise.
-- **The first accepted verdict ends the run at once.** When it arrives, every other tool is stopped, no tool is started, and the verdict is delivered. CoOpeRace does not wait for a phase end, another tool, a witness or the budget; it only takes the stopped tools down (at most 30 s each, as always). "First" is the order in which CoOpeRace receives the tools' results. If several results are already waiting when CoOpeRace takes one (the tie rule), it handles them in the order of the phases (the first phase a tool is in), then in the order of the tools within that phase, and the first accepted verdict in that order decides. The answers after it are logged as `after CoOpeRace stopped it: ignored`.
-- **A verdict from a run that ended by a limit or a stop is no verdict.** A tool can print its verdict and then be killed by its `cpuTimeLimits` or `memoryLimits` entry, for example while it writes its witness. Outside the mode, CoOpeRace keeps such a verdict, because `components.component_status` keeps a specific result after a termination reason. In this mode, a run with any BenchExec termination reason (`cputime`, `memory`, `killed`, ...) gives no verdict. Its block says `Result: unknown`, followed by the line `CoOpeRace: <tool> <verdict> from a run that ended by terminationreason=<reason>: no verdict in the first-verdict mode`. The same holds for tools stopped by a phase's wall-time limit, by the run's budget or by a hang guard, as everywhere.
-- **No accepted verdict gives `unknown`.** This happens when the schedule ends without one, including when the budget stops it.
-- The result is announced by one line `CoOpeRace first verdict: <tool> <verdict> (mode first-verdict), cputime=<s>s walltime=<s>s memory=<bytes>B terminationreason=none, witness <file> delivered (passes the check)` (or `, no witness delivered`). The fields are those of the tool's `Measured:` line. Then `CoOpeRace result from: <tool>` and the verdict line follow as always. Without a verdict, the line is `CoOpeRace first verdict: none (mode first-verdict): no component gave an accepted verdict: the result is unknown`.
+IKOS-ConC runs first, for at most 25 s of CPU time, then Deagle for at most 105 s, then Goblint with what is left of
+870 s. Both verdicts of IKOS-ConC and Deagle are accepted, and only the `true` of Goblint. Deagle is ignored if the
+program calls `pthread_once`. [The format](#the-format) describes each key.
 
-**`"witnessLint": true`** (only with `"firstVerdict": true`; off by default) makes WitnessLint the check of a witness that the witness table requires: no-data-race `false`, and `true` and `false` in unreach-call and no-overflow. These are the cells where SV-COMP 2027 lints the witness before validating it. bench-defs' `witnesslint-validate-*-witnesses-v2.xml` excludes no-data-race and valid-memsafety Concurrency correctness witnesses, and `category-structure.yml` puts valid-memsafety Concurrency violation witnesses in demo mode. CoOpeRace runs the bundled WitnessLint 2.4 (`tools/witnesslint/`, from `tools-checkers.txt`) the way the competition does: `--expectViolationWitness` or `--expectCorrectnessWitness`, `--ignoreSelfLoops --expectedWitnessVersion 2 --witness <file> <program>`. It lints the file as CoOpeRace would deliver it, and BenchExec's tool-info module `witnesslint` maps the output to a status.
+A verdict of a component is **accepted** if
 
-- `done` means the witness counts.
-- `ERROR (invalid witness syntax)`, `(witness does not exist)`, `(unexpected witness type)` or `(unexpected witness version)` means it does not. The competition makes a correct verdict with any of these an error (0 points). A required witness that does not count makes the verdict not accepted, and the run goes on.
-- Anything else is a technical failure: the linter cannot start, crashes, prints an output the module maps to no such status, runs out of its CPU time (30 s, less what the budget leaves) or out of its memory (2 GiB, at most a fifth of the run's limit). Then the internal check decides, with the line `CoOpeRace: WARNING: WitnessLint failed technically on ...`.
+1. `answers` has an *entry* for it: `"Name:true"`, `"Name:false"`, or `"Name"` for both verdicts;
+2. the component ended by itself. A verdict that it printed before a limit ended it does not count, because its witness
+   may be incomplete;
+3. the component wrote a witness that passes [the check](#the-witness-table-confwitnessesjson), if SV-COMP requires one
+   for this verdict.
 
-Before the first lint of a run, CoOpeRace lints a known-valid and a known-invalid witness (`tests/witnesslint/`). If the linter does not tell them apart, the internal check decides for the whole run, with the line `CoOpeRace: WARNING: WitnessLint is not used (...)`. So a linter that is broken in the competition's environment cannot turn every answer into `unknown`. `python3 -m src.cooperace.witnesslint` runs this self-test, and the competition-image check of `make svcomp` runs it too. Each lint costs about 0.2 to 0.4 s of CPU time, and it runs before CoOpeRace sees the answer.
+The first accepted verdict ends the run. CoOpeRace stops the components that are still running, starts no other, and
+delivers the verdict with the component's own witness. If no witness is required and the component wrote none that
+passes the check, the verdict is delivered without one. CoOpeRace never takes the witness of another component.
 
-The loader refuses a strategy with `"firstVerdict": true` that has more than one bracket in `answers`, a `witnesses` key (even an empty one) or `vetoWindows`. It also refuses a `firstVerdict` that is not `true` or `false`. `"firstVerdict": false`, or no key, is the mode of brackets described above, which is unchanged.
+Any other verdict is logged and ignored, and the run goes on: a later component can still answer. If the schedule or the
+budget ends without an accepted verdict, the result is `unknown`.
 
-## The bracket mode
+The components of one [phase](#phases-when-each-component-runs) run at the same time; in the default conf, each phase
+has one component. The first accepted verdict that reaches CoOpeRace decides. If several arrive together, CoOpeRace
+takes them in the order in which `phases` lists the components.
 
-Without `"firstVerdict": true` a strategy is in the bracket mode: `answers` ranks brackets by trust, `witnesses` names the suppliers of the witness, and an answer can wait for components that could still beat or contradict it. The sections below describe its rules.
+## The format
 
-### `answers`: whose verdict wins
+A conf is a JSON object with one key, `properties`, which maps a property to its strategy. A strategy applies to its
+property only and has these keys:
 
-`answers` is a list of **brackets**, ranked by trust, highest first. A bracket is a list of **entries**, whose order means nothing. An entry is `Tool:true`, `Tool:false`, or `Tool` for both verdicts. A tool may have entries in more than one bracket, for different verdicts, but each verdict of a tool is in one bracket only. A tool's answer that matches none of its entries is recorded in the log and otherwise ignored.
+| Key | Value |
+|---|---|
+| [`phases`](#phases-when-each-component-runs) | required: which components run when |
+| [`answers`](#the-first-verdict-mode) | required: the accepted verdicts, a list with one list of entries |
+| [`firstVerdict`](#the-first-verdict-mode) | `true` for the first-verdict mode |
+| [`witnessLint`](#witnesslint-the-check-of-the-competition) | `true` if WitnessLint checks the witnesses that SV-COMP requires |
+| [`cpuTimeLimits`](#the-limits-of-a-component-and-of-the-run) | a component's CPU-time limit in seconds, its cap |
+| [`memoryLimits`](#the-limits-of-a-component-and-of-the-run) | a component's memory limit, in bytes or as a percentage of the run's |
+| [`runCpuTimeBudget`](#the-limits-of-a-component-and-of-the-run) | the CPU time in seconds after which CoOpeRace ends the run |
+| [`ignoreIfCalls`](#optional-ignoring-an-answer-when-the-program-calls-a-function) | verdicts that are ignored if the program calls a function |
 
-- **Inside a bracket, the verdict is the meet**: `unknown` is the top, `true` and `false` are below it and not comparable, and the contradiction is the bottom. A tool that has not answered, gave up or reached a limit counts as `unknown`, so one answer is enough, and `true` beside `false` is the contradiction.
-- **Between brackets, the higher one overrides**: the verdict is the meet of the highest bracket whose meet is not `unknown`. Answers of a lower bracket that disagree with it are recorded in the log only.
-- **A contradiction ends the run with an error**, `CoOpeRace verdict: ERROR (contradiction: Goblint true, Dartagnan false)` naming every disagreeing entry, once no tool with an entry in a higher bracket is still running or still to start. A higher bracket can still override it.
-- **An answer without the witness its verdict needs still counts** in the meet; it only cannot supply the witness.
+A strategy of the [bracket mode](bracket-mode.md) has neither `firstVerdict` nor `witnessLint`. Its `answers` can be
+several lists, and it has two more keys, `witnesses` and `vetoWindows`.
 
-### `witnesses`: whose witness is delivered
+**Components** are named as in `REGISTRY` in [`components.py`](../src/cooperace/components.py). The default conf runs
+`Dartagnan`, `Deagle`, `Goblint`, `iekke`, `IKOS-ConC`, `SAF`, `Theta` and `ULTIMATE GemCutter`. A conf can also name
+`CPAchecker`, `nacpa`, `RacerF`, `sv-sanitizers`, `ULTIMATE Automizer` and `ULTIMATE Taipan`, which
+`scripts/download-tools.py --pool` installs.
 
-`witnesses` is a list of tools, each with an entry in `answers`. A witness is delivered only where one can count for the property and verdict, which is where the witness table gives a format: in `conf/witnesses.json`, a `false` in all four properties, and a `true` in unreach-call and no-overflow. Where the table gives `null`, for a `true` in no-data-race and valid-memsafety, nothing is delivered, and `witnesses` does not apply. Where a witness can count, once the verdict is decided, it is taken from the first tool of this list that has an entry for the verdict in some bracket, answered that verdict, and wrote a witness that passes the check of `src/cooperace/witnesses.py` for the property and verdict: it is a YAML list whose entries of the verdict's kind are one `violation_sequence` for `false`, and for `true` an `invariant_set`, a `ghost_instrumentation` or one of each; these entries have one and the same `metadata.format_version`, which is one the witness table accepts, and each has a `metadata.task.specification` with the formulas of the property, or, for valid-memsafety, those of the named sub-property or of the whole property, or with that single formula's LTL formula alone (`G ! data-race`). A GraphML witness never passes. A witness file of more than 1 MiB is checked in a Python process of its own, one at a time, for at most 20 s and no longer than the run's `runCpuTimeBudget` leaves (less 5 s), and with at most 1 GiB of address space and a tenth of the run's memory limit, so that its check does not hold CoOpeRace's other threads up, take the run past its CPU-time limit or end it by its memory limit; one whose check takes longer or more, or fails, does not pass, with a line `CoOpeRace: the check of the witness ...: it does not pass` on stderr (the components' witnesses are far smaller). If no tool of the list qualifies, it is taken from the first tool by name of the deciding bracket that answered the verdict and wrote one. If there is none, and the witness table requires a witness for the property and verdict, CoOpeRace prints `CoOpeRace verdict: unknown`, with a line before it saying which verdict it had and that no witness was written. `"witnesses": []` is allowed; then only the deciding bracket can supply the witness.
+**Properties** are named `no-data-race`, `unreach-call`, `no-overflow` and `valid-memsafety`, as in
+[`../docs/running.md`](../docs/running.md#the-four-properties). A conf can leave out a property that it should not
+answer. CoOpeRace then refuses a task of that property.
 
-Whether a witness can count, whether one is required, and which format versions pass the check are what the witness table says (see [The witness table](#the-witness-table-confwitnessesjson)); they are not part of the conf.
+### `phases`: when each component runs
 
-In valid-memsafety, `false(valid-deref)` and `false(valid-free)` in one bracket are not a contradiction. The sub-property is taken from the tool whose witness is delivered, else from the first agreeing tool of `witnesses`, else from the first agreeing tool of the deciding bracket by name.
+`phases` is a list of phases, which run one after another. A phase is a list of component names, or an object
+`{"tools": [...], "wallTimeLimit": seconds}`. The components of a phase run at the same time.
 
-### When a tool is stopped
+- **The next phase starts** when every component of the phase has ended: it answered, gave up, reached a limit or was
+  stopped.
+- **`wallTimeLimit`** counts from the start of the phase. When it passes, CoOpeRace stops the components of the phase,
+  and the next phase starts. It is for components that wait without using CPU time, which a CPU-time limit does not end.
+- **A component in consecutive phases** keeps running from one to the next. The next phase does not wait for it, and
+  only the `wallTimeLimit` of the last phase it is in stops it. A component cannot be in two phases that are not
+  consecutive.
 
-A tool is stopped, or not started when its phase comes, only when no answer it could give changes what CoOpeRace prints — the verdict, the error, the witness delivered or the sub-property — whatever the tools still running or still to start answer. So stopping tools early gives the result that letting every tool run to its end would give; the one difference is that a contradiction names only the entries that answered before the run ended.
+### The limits of a component and of the run
 
-The exception is the run's CPU-time budget, `runCpuTimeBudget` (seconds, optional). The competition's limit, 900 s of CPU time for all processes of the run, ends a run that is still waiting for a tool, and BenchExec then scores it `TIMEOUT` even if a bracket had decided long before (for example, Deagle's `false` in no-overflow while GemCutter, which could contradict it, runs on). Once the CPU time of the run's cgroup (every tool together, read from `cpu.stat`) reaches the budget, CoOpeRace stops every tool still running, starts none, and prints the result of the answers it has, as if those tools had given up. `svcomp27.json` sets 870 s, 30 s below the limit, for the time that stopping the tools and delivering the witness take.
+CoOpeRace runs each component in a container of [BenchExec](https://github.com/sosy-lab/benchexec), which applies the
+limits of the component. CoOpeRace itself applies those of a phase and of the run.
 
-Before there is a verdict, every tool runs as `phases` says. Once the deciding bracket `b` has a verdict `v`, let `V*` be `v` together with every verdict that a tool still running or still to start has an entry for in a bracket above `b`: each of these could still become the verdict. A tool keeps running, or is started when its phase comes, if one of these rules holds for some `u` in `V*`, with `b` the bracket that `u` would be decided in:
+| What is limited | By | At the limit |
+|---|---|---|
+| CPU time of a component | `cpuTimeLimits`, in seconds | the component is killed, status `TIMEOUT` |
+| wall time of a component that has a CPU-time limit | fixed: the CPU-time limit plus 30 s | the component is killed, status `TIMEOUT` |
+| memory of a component | `memoryLimits`, in bytes (`4000000000`) or as a percentage of the run's limit (`"70%"`) | the component is killed, status `OUT OF MEMORY` |
+| processes and threads of a component | fixed: 1024, or 2048 for sv-sanitizers, SAF and iekke | the component cannot create another one |
+| wall time of a phase | `wallTimeLimit` of the phase, in seconds | the components of the phase are stopped |
+| CPU time of the run | `runCpuTimeBudget`, in seconds | every component is stopped, and the result follows from the verdicts so far |
 
-1. **It could beat `u`**: it has an entry in a bracket above `b`.
-2. **It could contradict `u`**: it has an entry for the other verdict in `b` and has not answered.
-3. **It could supply a witness that comes first**, wherever a witness can count for `u`, whether or not one is required: it has an entry for `u`, and it comes before the current supplier in the order in which suppliers are asked (`witnesses`, then the tools of `b` by name), or anywhere in that order if there is no supplier. For a `u` other than `v`, the current supplier is none.
+A limit of a component counts all its processes together, from the start of the component to its end, whichever phases
+it is in. When it is reached, the other components run on.
 
-Every other tool is stopped. The run ends when no tool is running or still to start. A conf that does not want a tool kept running for a witness leaves it out of `witnesses`.
+- **CPU time of a component.** BenchExec takes the limit in whole seconds; a fraction is cut off. It can end the
+  component up to about a second late.
+- **Wall time of a component.** Because of the fixed limit, a `wallTimeLimit` of more than the cap plus 30 s never ends
+  a component. In the default conf it is 1.5 times the cap plus 15 s, rounded down, so it takes effect only for caps
+  below 30 s. A component that gets less than one core can reach the fixed limit before its cap.
+- **Memory.** The limit counts resident memory and the files in the temporary file system of the component's container.
+  CoOpeRace reads the run's limit from its cgroup (`memory.max`, or `memory.limit_in_bytes` under cgroups v1). If there
+  is none, a percentage is ignored, and a line in the output says so. Without a limit of its own, a component that
+  reaches the run's limit ends the whole run.
+- **Missing cgroups.** BenchExec refuses to start a component with a CPU-time or memory limit where it finds no `cpu` or
+  `memory` cgroup. The status is then `ERROR (RunExecutorError: ...)`. [`../docs/running.md`](../docs/running.md) says
+  what the machine needs.
+- **Processes and threads.** The limit (`task_limit` in `REGISTRY`) is there because sv-sanitizers, SAF and iekke run
+  the program itself, which may create threads without bound. It could use up those that the whole run may have, 5000
+  under [`cooperace-run`](../docs/running.md), and CoOpeRace could no longer start a component. At the limit, `fork` and
+  `pthread_create` fail with `EAGAIN`; nothing is killed. Where BenchExec cannot set the limit (no usable `pids`
+  cgroup), the component runs without it, and a line in the output says so.
+- **CPU time of the run.** A run that reaches SV-COMP's limit of 900 s scores nothing. The default conf's budget of
+  870 s leaves 30 s to stop the components and to deliver the witness. The budget counts the CPU time of the run's
+  cgroup, that is, of CoOpeRace and all components, and is not applied if that cannot be read. Without `runexec` or
+  `benchexec`, the cgroup can also hold CPU time from before CoOpeRace started, which counts too.
+- **Wall time of the run.** CoOpeRace has no limit for it. SV-COMP ends a run after 990 s of wall time, without a
+  verdict. In the first-verdict mode no accepted verdict is lost this way, since the first one ends the run.
+- **A component that plans its own time** is told the budget: iekke by the environment variable `DEAGLE_BUDGET`. It gets
+  the whole budget if it is the first component of the run, and otherwise what is left when it starts, in whole seconds
+  rounded up.
 
-A tool that cannot be started or stopped is given up. CoOpeRace runs each tool under BenchExec's `RunExecutor`, which can hang while it sets up or takes down the tool's container, with no process of the tool to kill. A tool whose process has not started 60 s of wall time after its start, or that is still running 30 s after CoOpeRace stopped it, ends with the status `ERROR (start timed out)` or `ERROR (did not stop)` and no answer, and the run goes on as if it had given up; answers already decided are delivered as before. When the run ends, CoOpeRace waits at most 45 s for the threads of its tools, and leaves one that has not ended behind with the line `CoOpeRace: <tool> did not end within 45 s: left behind`.
+BenchExec can also hang while it sets up or takes down the container of a component. CoOpeRace then gives the component
+up, and the run goes on as if the component had given no answer. Its status says why:
 
-### Optional: a veto window
+| Status | When |
+|---|---|
+| `ERROR (start timed out)` | the component's process has not started after 60 s |
+| `ERROR (did not stop)` | the component still runs 30 s after CoOpeRace stopped it |
+| `ERROR (did not return after its process ended)` | BenchExec has not returned 60 s after the process ended |
 
-`vetoWindows` maps one entry of `answers`, `"Name:true"` or `"Name:false"`, to a non-empty list of tools that can veto it. Each tool on the list must have an entry for the other verdict in a bracket above the named one. The bracket rules then keep the named answer waiting while the tool runs (rule 1 of "When a tool is stopped"), and the tool's answer overrides it. Each such tool must also have a CPU-time limit, which bounds the wait. This key adds only one rule. When the run's CPU-time budget stops a vetoing tool before it has ended, the window is not over. A decision that rests only on answers held so is then not delivered: CoOpeRace prints a line saying so and `CoOpeRace verdict: unknown`. A vetoing tool that ended in any other way holds nothing: by itself, by its own limits, by its phase's wall-time limit, by a hang guard, or by being stopped because no answer of it could matter. The verdict delivered is always the named tool's own answer; nothing is concluded from the vetoing tool's silence. If `ignoreIfCalls` drops the named entry, or a vetoing tool's entry for the other verdict, the window drops with it.
+At the end of a run, CoOpeRace waits at most 45 s for components that are still being stopped.
 
-### An example of the mode
+### Optional: ignoring an answer when the program calls a function
 
-This is the conf of the integration suite, [`../tests/integration/conf/bracket.json`](../tests/integration/conf/bracket.json). In each property, phase 1 runs Goblint, trusted for `true`, with sv-sanitizers, trusted for `false`, in unreach-call and valid-memsafety, and IKOS-ConC, trusted for both verdicts, in no-data-race, each with a CPU-time limit of 30 s (IKOS-ConC 60 s) and a wall-time limit of the phase; the later phases run ULTIMATE GemCutter, Dartagnan or Deagle, most of them until the run's budget, each with a memory limit, and the limits of the components of one phase add up to at most 95% of the run's memory. In valid-memsafety a `true` of Deagle waits for GemCutter, whose `false` vetoes it (`vetoWindows`). `ignoreIfCalls` drops Deagle's answers where the program calls a barrier function, `pthread_once` or `pthread_mutexattr_settype`, which its library model does not model, Dartagnan's where it calls a barrier function, and Dartagnan's `true` in no-data-race where it calls `pthread_mutexattr_settype`.
+`ignoreIfCalls` guards against known gaps of a component. It maps an entry of `answers` to a list of C functions. If the
+program calls one of them, CoOpeRace drops the entry before the strategy runs and prints which. The key `"Name"` stands
+for all entries of that component. A component without an entry left does not run, and a phase or bracket left empty is
+dropped. If no entry is left at all, the result is `unknown`.
 
-```json
-{
-    "properties": {
-        "no-data-race": {
-            "phases":        [{"tools": ["Goblint", "IKOS-ConC"], "wallTimeLimit": 120}, ["Dartagnan"]],
-            "cpuTimeLimits": {"Goblint": 30, "IKOS-ConC": 60},
-            "memoryLimits":  {"Goblint": "35%", "IKOS-ConC": "30%", "Dartagnan": "80%"},
-            "runCpuTimeBudget": 870,
-            "answers":       [["Goblint:true", "IKOS-ConC:true"], ["IKOS-ConC:false"], ["Dartagnan"]],
-            "witnesses":     ["IKOS-ConC", "Dartagnan"],
-            "ignoreIfCalls": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"],
-                              "Dartagnan:true": ["pthread_mutexattr_settype"]}
-        },
-        "unreach-call": {
-            "phases":        [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
-                              ["ULTIMATE GemCutter", "Dartagnan"]],
-            "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30},
-            "memoryLimits":  {"sv-sanitizers": "45%", "Goblint": "45%", "ULTIMATE GemCutter": "60%", "Dartagnan": "35%"},
-            "runCpuTimeBudget": 870,
-            "answers":       [["Goblint:true"], ["ULTIMATE GemCutter:true", "Dartagnan:false"],
-                              ["sv-sanitizers:false"]],
-            "witnesses":     ["ULTIMATE GemCutter", "Goblint", "Dartagnan", "sv-sanitizers"],
-            "ignoreIfCalls": {"Dartagnan": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy"]}
-        },
-        "no-overflow": {
-            "phases":        [{"tools": ["Goblint"], "wallTimeLimit": 45},
-                              ["ULTIMATE GemCutter", "Deagle"]],
-            "cpuTimeLimits": {"Goblint": 30},
-            "memoryLimits":  {"Goblint": "90%", "ULTIMATE GemCutter": "80%", "Deagle": "15%"},
-            "runCpuTimeBudget": 870,
-            "answers":       [["Goblint:true"], ["ULTIMATE GemCutter", "Deagle:false"]],
-            "witnesses":     ["ULTIMATE GemCutter", "Goblint", "Deagle"],
-            "ignoreIfCalls": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy",
-                                        "pthread_once", "pthread_mutexattr_settype"]}
-        },
-        "valid-memsafety": {
-            "phases":        [{"tools": ["sv-sanitizers", "Goblint"], "wallTimeLimit": 45},
-                              {"tools": ["Deagle", "ULTIMATE GemCutter"], "wallTimeLimit": 150}, ["Deagle"]],
-            "cpuTimeLimits": {"sv-sanitizers": 30, "Goblint": 30, "ULTIMATE GemCutter": 60},
-            "memoryLimits":  {"sv-sanitizers": "45%", "Goblint": "45%", "Deagle": "55%", "ULTIMATE GemCutter": "40%"},
-            "runCpuTimeBudget": 870,
-            "answers":       [["Goblint:true"], ["Deagle:false", "sv-sanitizers:false", "ULTIMATE GemCutter:false"],
-                              ["Deagle:true"]],
-            "witnesses":     ["Deagle", "sv-sanitizers"],
-            "vetoWindows":   {"Deagle:true": ["ULTIMATE GemCutter"]},
-            "ignoreIfCalls": {"Deagle": ["pthread_barrier_init", "pthread_barrier_wait", "pthread_barrier_destroy",
-                                        "pthread_once", "pthread_mutexattr_settype"]}
-        }
-    }
-}
-```
+CoOpeRace searches the text of the program and does not parse it. The name of a function counts as a call if it is
+followed by `(` and preceded by one of `;` `{` `}` `=` `(` `,` `!` `&` `|` `?` `:` `)`, with or without `return` in
+between. A declaration such as `extern int pthread_once (...)` is therefore not a call. A call through a macro or a
+function pointer is missed, and so is one directly after `else` or `do`.
 
 ## The witness table: `conf/witnesses.json`
 
-`conf/witnesses.json` is the one place that says what the competition requires of a witness. CoOpeRace reads it from its own directory, whatever `--conf` says, to decide whether a witness passes and whether a verdict without one can be delivered (`src/cooperace/witnesses.py`), and the integration suite reads it to check the witness a `false` delivers (`tests/integration/run.py`, check 6). It is plain JSON, so that a script checking a component's witnesses against the competition's formats can read it too:
+For some verdicts, SV-COMP gives points only with a witness that its validators confirm; without one, a correct verdict
+scores 0. This table records which verdicts these are, and which versions of the YAML witness format count:
+
+| Property | `true` | `false` |
+|---|---|---|
+| no-data-race | no witness | required, 2.2 to 2.3 |
+| unreach-call | required, 2.0 to 2.3 | required, 2.0 to 2.3 |
+| no-overflow | required, 2.0 to 2.3 | required, 2.2 to 2.3 |
+| valid-memsafety | no witness | optional, 2.2 to 2.3; for `valid-memtrack` 2.3 |
+
+- **Required**: without a witness that passes the check, the verdict is not accepted in the first-verdict mode, and the
+  result is `unknown` in the bracket mode.
+- **Optional**: the verdict counts without a witness. One that passes the check is delivered. SV-COMP validates it in
+  its demo mode, without an effect on the score.
+- **No witness**: SV-COMP supports no witness for this verdict, and CoOpeRace delivers none.
+
+With `"witnessLint": true`, as in the default conf, [WitnessLint](#witnesslint-the-check-of-the-competition) checks the
+required witnesses. Without it, and for optional witnesses, CoOpeRace's own
+[internal check](#what-a-witness-must-look-like) decides. CoOpeRace reads the table from its own directory, whatever
+`--conf` says.
+
+### What a witness must look like
+
+A file passes the internal check ([`witnesses.py`](../src/cooperace/witnesses.py)) if it is a YAML list in which
+
+1. the entries for the verdict are one `violation_sequence` for `false`, and one `invariant_set`, one
+   `ghost_instrumentation` or one of each for `true`;
+2. these entries have the same `metadata.format_version`, and the table accepts this version. With a
+   `ghost_instrumentation`, it must also be at least 2.1, whatever the table says;
+3. the `metadata.task.specification` of each names the property: by its formula, or by the LTL formula in it alone
+   (`G ! data-race`). In valid-memsafety this is the formula of the violated sub-property, or all three formulas.
+
+The check reads nothing else in the file and runs no validator. A GraphML witness never passes.
+
+A file of more than 1 MiB, far larger than the components' witnesses, is checked in a process of its own, one file at a
+time, so that the check does not hold up the run or use up its limits. The file does not pass if its check takes more
+than 20 s or more time than the budget has left (less 5 s), or needs more than 1 GiB or a tenth of the run's memory
+limit.
+
+### WitnessLint: the check of the competition
+
+SV-COMP runs WitnessLint on every required witness and scores a correct verdict 0 if the linter refuses it. With
+`"witnessLint": true`, CoOpeRace does the same before it accepts a verdict. It runs the bundled WitnessLint 2.4
+([`tools-checkers.txt`](../tools-checkers.txt)) on the file as it would deliver it, with the options of the competition:
+`--expectViolationWitness` or `--expectCorrectnessWitness`, `--ignoreSelfLoops`, `--expectedWitnessVersion 2`, and
+`--witness` with the file, followed by the program.
+
+| Status of WitnessLint | Consequence |
+|---|---|
+| `done` | the witness counts |
+| `ERROR (invalid witness syntax)`, `ERROR (witness does not exist)`, `ERROR (unexpected witness type)` or `ERROR (unexpected witness version)` | the witness does not count, so the verdict is not accepted |
+| any other | the linter failed technically, and the internal check decides |
+
+- **Versions.** WitnessLint 2.4 accepts the versions 2.0 to 2.4 of the format. The versions in the witness table
+  therefore apply only where the internal check decides.
+- **Limits.** A lint gets at most 30 s of CPU time and of wall time, and 2 GiB of memory. It also gets no more than the
+  budget has left (less 5 s) and a fifth of the run's memory limit. Needing more is a technical failure. A lint of a
+  component's witness usually takes less than a second.
+- **Self-test.** Before the first lint of a run, the linter has to tell a valid from an invalid witness
+  (`tests/witnesslint/`). If it cannot, the internal check decides for the whole run, so that a broken linter does not
+  turn every result into `unknown`. `python3 -m src.cooperace.witnesslint` runs this test by hand, and `make svcomp`
+  runs it in the competition image.
+
+### The format of the table
 
 ```json
 {
@@ -276,54 +295,57 @@ This is the conf of the integration suite, [`../tests/integration/conf/bracket.j
 }
 ```
 
-- `highestVersion` is the highest YAML witness format version that passes, for every property and verdict.
-- `properties` has an object for each of the four properties, and each of those has the keys `"true"` and `"false"`. The value of a verdict is `null` where the competition supports no witness for it: none is delivered, `witnesses` does not apply, and the verdict scores without one. Otherwise it is an object with:
-  - `minimumVersion`, the lowest YAML format version that passes. A witness passes with a version from `minimumVersion` to `highestVersion`, both included. A version is a string `"major.minor"`, never a JSON number, since `2.10` and `2.1` are the same number. The type of the witness's entries follows from the verdict: `violation_sequence` for `false`, `invariant_set` and `ghost_instrumentation` for `true`.
-  - `required`, `true` if the competition scores the verdict only with a witness that passes. Then a verdict whose suppliers wrote no witness that passes ends as `CoOpeRace verdict: unknown`. `false` is the competition's demo mode: the verdict scores without a witness, and one that passes is still delivered, and validated without affecting the score. Rule 3 of "When a tool is stopped" applies in both cases.
-  - `subproperties`, optional and allowed only for valid-memsafety's `false`: a sub-property (`valid-free`, `valid-deref` or `valid-memtrack`) to an object `{"minimumVersion": "x.y"}`, which replaces `minimumVersion` for a `false` naming that sub-property. `required` cannot differ between sub-properties.
+| Key | Value |
+|---|---|
+| `highestVersion` | the highest version that passes, for every property and verdict |
+| `properties` | for each of the four properties an object with the keys `"true"` and `"false"`, whose value is `null` for no witness, or an object with the keys below |
+| `minimumVersion` | the lowest version that passes |
+| `required` | `true` if the witness is required, `false` if it is optional |
+| `subproperties` | only for the `false` of valid-memsafety, and optional: maps `valid-free`, `valid-deref` or `valid-memtrack` to an object `{"minimumVersion": "x.y"}`, whose version replaces `minimumVersion` for a `false` that names this sub-property; `required` is the same for all three |
 
-| Property | `true` | `false` |
-| --- | --- | --- |
-| no-data-race | not supported | required, YAML 2.2 to 2.3 |
-| unreach-call | required, YAML 2.0 to 2.3 (2.1 to 2.3 in the strict mode) | required, YAML 2.0 to 2.3 (2.2 to 2.3 in the strict mode) |
-| no-overflow | required, YAML 2.0 to 2.3 (2.1 to 2.3 in the strict mode) | required, YAML 2.2 to 2.3 |
-| valid-memsafety | not supported | demo mode, YAML 2.2 to 2.3; 2.3 only for `valid-memtrack` |
+A version is a string `"major.minor"`, because the JSON numbers `2.10` and `2.1` are the same.
 
-The content is the `C.*.Concurrency` rows of "Supported Witness Formats" on the SV-COMP 2027 benchmarks page (<https://sv-comp.sosy-lab.org/2027/benchmarks.php>), which the competition's scoring scripts (`prepare_tables/category_structure.py` of `sosy-lab/benchmarking/competition-scripts`) classify the same way. The page supports YAML 2.0 to 2.3, and 2.4 in demo mode only; `highestVersion` is 2.3, so a 2.4 witness never passes. GraphML witnesses count in none of these cells, and CoOpeRace never delivers one. In the valid-memsafety row the whole `false` cell is in demo mode. The page's footnote that versions 2.0 to 2.2 can express only valid-deref and valid-free violations, and that valid-memtrack needs 2.3 or higher in demo mode, belongs to the rows outside concurrency; the table keeps its consequence for valid-memtrack as a `subproperties` override, so that a valid-memtrack witness passes only in version 2.3.
+### The table and the rules of SV-COMP 2027
 
-The table describes the `C.*.Concurrency` sub-categories only. In `C.Huawei-Concurrency-Challenges` every cell is in demo mode, but CoOpeRace cannot tell at run time whether a task belongs to it, and applies the `C.*.Concurrency` table to every task. On a Huawei task this changes the score in one case: a `false` of no-data-race, unreach-call or no-overflow, or a `true` of unreach-call or no-overflow, for which no supplier wrote a witness that passes, ends as `unknown` and scores 0. Under the Huawei rows, CoOpeRace would have delivered the answer without a witness: if right, it would have scored its points, which are lost; if wrong, it would have cost the penalty, which is avoided. A witness that passes is delivered on either table.
+The table follows the rows for `Concurrency` under "Supported Witness Formats" on the
+[benchmarks page of SV-COMP 2027](https://sv-comp.sosy-lab.org/2027/benchmarks.php), except that it accepts version 2.0
+where the page requires at least 2.1 (`true` in unreach-call and no-overflow) or 2.2 (`false` in unreach-call). Goblint
+writes version 2.0 wherever none of its invariants uses a ghost variable, and the pre-runs confirmed and scored such
+witnesses. The final results apply the versions of the page: 25 correct `true` verdicts of CoOpeRace with a witness of
+version 2.0 scored 0 ([`../paper/data/`](../paper/data/README.md)).
 
-**The witness mode: witnesses of format 2.0 in unreach-call and no-overflow.** The page requires correctness witnesses of format 2.1 or higher in `C.unreach-call.Concurrency` and `C.no-overflow.Concurrency`, and violation witnesses of 2.2 or higher in `C.unreach-call.Concurrency`. `conf/witnesses.json` accepts 2.0 in these three cells (the default mode): the SV-COMP 2027 pre-run confirmed and scored witnesses of format 2.0 there, and Goblint writes format 2.0 wherever none of its invariants uses a ghost variable. A correct answer whose witness is not confirmed scores 0 and is not penalized. `conf/witness-modes/strict.json` is the table as the page states it; it differs from `conf/witnesses.json` in these three cells only. The archive carries one table as `conf/witnesses.json`: `WITNESS_MODE=strict scripts/svcomp-dist.sh` (or `make svcomp WITNESS_MODE=strict`) packs the strict table in its place and ends the archive's `VERSION` with `witnesses-strict`.
+- **The strict table**, [`witness-modes/strict.json`](witness-modes/strict.json), has the versions of the page. With
+  `witnessLint` it makes no difference as long as the linter works, because the linter accepts version 2.0 as well.
+- **The highest version** is 2.3, because the page has version 2.4 for demo mode only.
+- **`valid-memtrack`** has a minimum of its own because, according to the page, the versions below 2.3 support only
+  `valid-deref` and `valid-free`.
+- **The demonstration category `C.Huawei-Concurrency-Challenges`** requires no witness. CoOpeRace cannot tell whether a
+  task belongs to it and applies the table to every task, so it can drop a verdict there that would have counted.
 
-When what the competition requires changes, edit `conf/witnesses.json`; the code has no copy of the table. A table that CoOpeRace refuses is listed under "What CoOpeRace refuses".
+When the requirements of SV-COMP change, edit `conf/witnesses.json`. CoOpeRace, the integration suite and the optimizer
+read this file; the simulator has a copy of which verdicts require a witness (`WITNESS` in
+[`simulate.py`](../simulator/simulate.py)).
 
 ## What CoOpeRace refuses
 
-CoOpeRace checks the property file, the conf and the witness table before it starts any tool (`src/cooperace/properties.py`, `src/cooperace/config.py`, `src/cooperace/witnesses.py`) and stops with status 1, one line `CoOpeRace: error: ...` on stderr and no `CoOpeRace verdict:` line (so BenchExec records ERROR, not UNKNOWN, and the task scores 0), if:
+Before any component starts, CoOpeRace checks the property file, the witness table, the installed components and every
+strategy of the conf, not only the one for the task's property. If something is wrong, it ends with status 1 and a line
+`CoOpeRace: error: ...` that says what and where. BenchExec records this as ERROR, and the task scores 0.
 
-- the property file holds the formulas of none of the four properties, or the conf has no strategy for the property;
-- the conf is not a JSON object, has no `properties`, has another key beside it, or maps a name that is not one of the four properties;
-- a strategy has a key other than `phases`, `answers`, `witnesses`, `cpuTimeLimits`, `memoryLimits`, `runCpuTimeBudget`, `ignoreIfCalls`, `vetoWindows`, `firstVerdict` and `witnessLint`, or lacks one of the first three (in the first-verdict mode, one of the first two);
-- `firstVerdict` is not `true` or `false`, or is `true` and `answers` has more than one bracket, or the strategy has `witnesses` or `vetoWindows`;
-- `witnessLint` is not `true` or `false`, or is `true` without `"firstVerdict": true`;
-- `runCpuTimeBudget` is not a positive number;
-- `ignoreIfCalls` is not an object, has a key that is no entry of `answers`, or a value that is not a non-empty list of C identifiers;
-- `vetoWindows` is not an object, has a key that is not one entry `"Name:true"` or `"Name:false"` of `answers`, or a value that is not a non-empty list of tools each with an entry for the other verdict in a bracket above that entry's and a CPU-time limit;
-- `phases` is empty; a phase is neither a list of names nor an object; a phase object has a key other than `tools` and `wallTimeLimit`, or no `tools`; a phase is empty or names a tool twice;
-- a phase names a tool CoOpeRace does not know;
-- a tool is in two phases that are not consecutive;
-- a bracket is empty, an entry is not `Tool:true`, `Tool:false` or `Tool`, or one verdict of one tool is in two entries, in one bracket or in two;
-- an entry names a tool in no phase, or a tool of a phase has no entry;
-- `witnesses` names a tool twice, or a tool with no entry;
-- `cpuTimeLimits` or `memoryLimits` has a key that is in no phase, or a `wallTimeLimit`, a `cpuTimeLimits` value or a `memoryLimits` value is not a positive number (for `memoryLimits`, nor a percentage above 0 and at most 100);
-- a `cpuTimeLimits` value is below 1 (a tool's limit goes to BenchExec in whole seconds), or the `memoryLimits` percentages of the tools of one phase add up to more than 100;
-- the witness table `conf/witnesses.json` of CoOpeRace's directory cannot be read or is not JSON; it is not an object with exactly the keys `highestVersion` and `properties`; `properties` names a property that is not one of the four or lacks one of them; a property's object does not have exactly the keys `"true"` and `"false"`; a verdict's value is neither `null` nor an object with `minimumVersion` and `required` and optionally `subproperties`; `required` is not `true` or `false`; `highestVersion` or a `minimumVersion` is not a string `"major.minor"`; a `minimumVersion` is above `highestVersion`; or `subproperties` is given anywhere but valid-memsafety's `false`, names another sub-property than `valid-free`, `valid-deref` and `valid-memtrack`, or gives one another key than `minimumVersion`.
+Besides a file that cannot be read and a value of the wrong type or out of range, it refuses
 
-Every strategy of the conf is checked, not only the one for the task's property. CoOpeRace also stops this way, before any tool starts, if the executable of a tool that any strategy of the conf names is not under the `tools/` directory of CoOpeRace; a conf that names a tool that is not installed (for example ULTIMATE Automizer, which `scripts/download-tools.py` fetches only with `--pool`, since it is not in `tools.txt`) is refused as a whole, for every property. The same holds for a tool of any strategy whose `tools/<name>/.doi` is not the DOI that `tools-options.json` holds its options for.
+- an unknown key, an empty list of phases, components, entries or functions, and a component that is twice in a list;
+- a component that is not in `REGISTRY`, that is not installed from the archive that `tools-options.json` records
+  ([`../docs/components.md`](../docs/components.md#the-lock-files)), or that is in a phase but not in `answers`;
+- a limit, an entry or a witness for a component that is in no phase, and two entries for one verdict of a component;
+- a CPU-time limit below 1 s, and memory percentages that add up to more than 100 in one phase;
+- in the first-verdict mode, a second list in `answers`, and the keys `witnesses` and `vetoWindows`; in the bracket
+  mode, `"witnessLint": true`;
+- a witness table that lacks a property or a verdict, or has a `minimumVersion` above `highestVersion`.
 
-A conf given with `--conf` is a path relative to the working directory; without it, CoOpeRace reads `conf/svcomp27.json` from its own directory.
+## Changing the default conf
 
-## Known limits
-
-- **BenchExec's wall-time limit of a capped tool.** CoOpeRace gives `RunExecutor` a tool's CPU-time limit and no wall-time limit, so BenchExec ends the tool after that limit plus 30 s of wall time (`terminationreason=walltime`, `TIMEOUT`). A phase's `wallTimeLimit` above a tool's CPU-time limit plus 30 s is therefore never what ends that tool (ULTIMATE GemCutter with 330 s in no-overflow: 360 s, not the 510 s of its phase), and a tool that gets less than about one core can end before its CPU-time limit.
-- **No wall-time budget of the run.** `runCpuTimeBudget` counts CPU time only. A run whose wall time reaches the competition's wall-time limit (990 s, at the 870 s budget a wall/CPU ratio above about 1.14) is ended by BenchExec without a verdict line. In the first-verdict mode no accepted verdict is lost by it, since the first one ends the run.
+After a change of the default conf, run `tests/unit/test_config.py` and `tests/unit/test_registry.py`. They check the
+budget and the limits of each phase, that the table at the top of this document is up to date, and that `tools.txt`
+names the components of the conf. [`../docs/archive.md`](../docs/archive.md#variants) says which confs the SV-COMP
+archive can have and how to pack another one.
